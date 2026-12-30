@@ -272,7 +272,9 @@ class CardOfflineE2ETest : BaseE2ETest() {
                     // the sheet closed by itself once the queue emptied
                 }
                 waitFor(5000)
-            } else if (device.hasObject(By.textContains("waiting to sync"))) {
+            }
+            // With the queue emptied while the sheet was opening there is nothing to press in it, and it stays there.
+            if (device.wait(Until.hasObject(By.text("All synced!")), 1_000) == true) {
                 device.pressBack()
                 waitFor(1000)
             }

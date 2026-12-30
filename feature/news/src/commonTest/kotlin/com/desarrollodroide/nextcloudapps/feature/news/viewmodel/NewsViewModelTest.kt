@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -35,7 +36,6 @@ import kotlinx.coroutines.test.setMain
 class NewsViewModelTest {
 
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
     private lateinit var newsRepo: FakeNewsRepository
     private lateinit var prefsRepo: FakeNewsPreferencesRepository
     private lateinit var syncManager: FakeNewsSyncManager
@@ -44,7 +44,6 @@ class NewsViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
         newsRepo = FakeNewsRepository()
         prefsRepo = FakeNewsPreferencesRepository()
         syncManager = FakeNewsSyncManager()
@@ -61,7 +60,7 @@ class NewsViewModelTest {
      * for tests that need an active account.
      */
     private fun createViewModel(): NewsViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        val sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
         val getNewsItemsUseCase = GetNewsItemsUseCase(newsRepo)
         val manageNewsItemsUseCase = ManageNewsItemsUseCase(newsRepo)
         val manageNewsFeedsUseCase = ManageNewsFeedsUseCase(newsRepo)
@@ -629,6 +628,43 @@ class NewsViewModelTest {
         assertEquals(failed(UiMessage.FEED_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
     }
 
+    @Test
+    fun `renaming the open feed changes its title too`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        val feed = newsRepo.feedsFlow.value.single()
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+
+        newsRepo.feedsFlow.value = listOf(feed.copy(title = "New Name", folderId = 4))
+
+        assertEquals("New Name", viewModel.uiState.value.selectedFeed?.title)
+        // Moved to another folder, the sidebar has to look for it there.
+        assertEquals(4L, viewModel.uiState.value.selectedFeed?.folderId)
+    }
+
+    @Test
+    fun `the open feed stays open while the list comes without it`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        val feed = newsRepo.feedsFlow.value.single()
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+
+        newsRepo.feedsFlow.value = emptyList()
+
+        assertEquals(feed, viewModel.uiState.value.selectedFeed)
+    }
+
+    @Test
+    fun `a change in the feeds does not open any`() = runTest {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 0))
+        val viewModel = createViewModel()
+
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+    }
+
     // MARK: - MoveFeed
 
     @Test
@@ -731,6 +767,21 @@ class NewsViewModelTest {
         assertEquals(failed(UiMessage.FOLDER_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
     }
 
+    @Test
+    fun `renaming the open folder changes its title too`() = runTest {
+        setupSession()
+        val folder = testNewsFolder(id = 3, name = "Old Name")
+        newsRepo.foldersFlow.value = listOf(folder)
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.SelectFolder(folder))
+
+        newsRepo.foldersFlow.value = listOf(testNewsFolder(id = 1), folder.copy(name = "New Name"))
+        assertEquals("New Name", viewModel.uiState.value.selectedFolder?.name)
+
+        newsRepo.foldersFlow.value = emptyList()
+        assertEquals("New Name", viewModel.uiState.value.selectedFolder?.name)
+    }
+
     // MARK: - ClearError
 
     @Test
@@ -820,6 +871,22 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun `refresh does not wait for the older articles`() = runTest {
+        // After updating the app they are all downloaded again: with a large library, for minutes.
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1))
+        newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        newsRepo.fetchOlderItemsGate = CompletableDeferred()
+
+        viewModel.onAction(NewsUiAction.Refresh)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
     fun `refresh failure sets error`() = runTest {
         setupSession()
         val viewModel = createViewModel()
@@ -856,6 +923,22 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun `autoSelectFirstUnreadFeed takes the first one of the sidebar`() = runTest {
+        authRepo.currentSession = testAccount()
+        newsRepo.foldersFlow.value = listOf(testNewsFolder(id = 2), testNewsFolder(id = 1))
+        val loose = testNewsFeed(id = 10)
+        val inLastFolder = testNewsFeed(id = 11, folderId = 1)
+        val read = testNewsFeed(id = 12, folderId = 2, unreadCount = 0)
+        val first = testNewsFeed(id = 13, folderId = 2)
+        newsRepo.feedsFlow.value = listOf(loose, inLastFolder, read, first)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(first, viewModel.autoSelectFirstUnreadFeed())
+    }
+
+    @Test
     fun `autoSelectFirstUnreadFeed does not override existing selection`() = runTest {
         setupSession()
         val viewModel = createViewModel()
@@ -869,6 +952,34 @@ class NewsViewModelTest {
 
         assertEquals(selectedFeed, viewModel.uiState.value.selectedFeed)
         assertEquals(selectedFeed, result)
+    }
+
+    /** The first load, with the user looking at the list of the whole account or only at the feeds. */
+    private fun TestScope.firstLoad(isListOpen: Boolean): NewsViewModel {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
+        val answer = CompletableDeferred<Unit>()
+        syncManager.fullSyncGate = answer
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(isListOpen))
+
+        answer.complete(Unit)
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun `the end of the first load does not take the user out of the list of the whole account`() = runTest {
+        val viewModel = firstLoad(isListOpen = true)
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `with only the feeds in sight the first load opens one with something to read`() = runTest {
+        assertEquals(1L, firstLoad(isListOpen = false).uiState.value.selectedFeed?.id)
     }
 
     // MARK: - UpdateSettings

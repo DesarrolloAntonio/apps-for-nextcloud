@@ -40,7 +40,6 @@ class BoardsListViewModelTest {
     private lateinit var prefsRepo: FakeDeckPreferencesRepository
     private lateinit var userRepo: FakeUserRepository
     private lateinit var syncManager: FakeSyncManager
-    private lateinit var newsRepo: MinimalFakeNewsRepository
 
     @BeforeTest
     fun setup() {
@@ -52,7 +51,6 @@ class BoardsListViewModelTest {
         prefsRepo = FakeDeckPreferencesRepository()
         userRepo = FakeUserRepository()
         syncManager = FakeSyncManager()
-        newsRepo = MinimalFakeNewsRepository()
     }
 
     @AfterTest
@@ -431,6 +429,27 @@ class BoardsListViewModelTest {
             assertEquals("Local", viewModel.uiState.value.selectedBoard?.title)
             assertEquals(1, viewModel.uiState.value.selectedBoard?.labels?.size)
             assertFalse(viewModel.uiState.value.isLoading)
+        }
+    }
+
+    @Test
+    fun `selectBoard of another board leaves nothing of the first one`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 7, title = "First")
+        boardRepo.refreshBoardGate = CompletableDeferred()
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.selectBoard(7)
+            boardRepo.boardById = testBoard(id = 8, title = "Second")
+            viewModel.selectBoard(8)
+            testScheduler.advanceUntilIdle()
+
+            assertEquals("Second", viewModel.uiState.value.selectedBoard?.title)
+            assertNull(viewModel.uiState.value.error, "the first one was not waited for: it is not an error")
+            assertTrue(viewModel.uiState.value.isLoading, "the second one is still loading")
         }
     }
 

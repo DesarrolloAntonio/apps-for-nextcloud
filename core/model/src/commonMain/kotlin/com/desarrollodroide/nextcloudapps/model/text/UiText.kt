@@ -47,20 +47,39 @@ class NotPossibleException(override val text: UiText) : IllegalStateException(te
 /** What to tell the user about this failure, or `null` if it does not say anything. */
 fun Throwable.uiText(): UiText? {
     if (this is UserFacing) return text
-    val message = message?.takeIf { it.isNotBlank() } ?: return null
+    val message = message.orEmpty()
     // Not in what the server answers: it can be telling that it is the one that cannot reach another.
     if (this !is HttpException && NOT_REACHED.containsMatchIn(message)) return UiMessage.SERVER_NOT_REACHED.text()
-    val status = HTTP_STATUS.find(message)?.groupValues?.get(1) ?: return UiText.Raw(message)
-    return UiMessage.SERVER_ANSWERED.text(status)
+    val status = HTTP_STATUS.find(message)?.groupValues?.get(1) ?: (this as? HttpException)?.bareStatus()
+    return when {
+        status != null -> UiMessage.SERVER_ANSWERED.text(status)
+        message.isNotBlank() -> UiText.Raw(message)
+        else -> null
+    }
+}
+
+/**
+ * The code alone, for a message that is empty or technical, which is the one that talks about its code. What the server
+ * says in its own words does not, and it is worth showing.
+ */
+private fun HttpException.bareStatus(): String? {
+    val code = statusCode.toString()
+    return code.takeIf { message.isBlank() || Regex("\\b$code\\b").containsMatchIn(message) }
 }
 
 /** The same, with [fallback] for a failure that does not say what could not be done. */
 fun Throwable.uiText(fallback: UiMessage): UiText {
     val text = uiText() ?: return fallback.text()
-    val onlyReason = text is UiText.Of &&
-        (text.message == UiMessage.SERVER_ANSWERED || text.message == UiMessage.SERVER_NOT_REACHED)
+    val onlyReason = text is UiText.Of && text.message in REASONS
     return if (onlyReason) UiMessage.WITH_REASON.text(fallback.text(), text) else text
 }
+
+/** Whether it says [message], also when it is the reason of another one. */
+fun UiText?.says(message: UiMessage): Boolean =
+    this is UiText.Of && (this.message == message || args.any { it.says(message) })
+
+/** The ones that say why, and not what could not be done. */
+private val REASONS = setOf(UiMessage.SERVER_ANSWERED, UiMessage.SERVER_NOT_REACHED, UiMessage.APP_NOT_ON_SERVER)
 
 /** How the network layer tells an HTTP error the server gave no text for: "Failed to fetch boards: 404 Not Found". */
 private val HTTP_STATUS = Regex("^Failed to [^:]+: (\\d{3}\\b[^.]*)")

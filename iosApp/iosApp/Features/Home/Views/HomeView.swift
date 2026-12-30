@@ -12,11 +12,40 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedApp: NextcloudApp?
+    /// What a section uses to stay as it is while something is being written in it.
+    @StateObject private var layout = PadLayoutHold()
     @State private var showSettings = false
 
-    /// Adaptive grid columns: 2 on iPhone, more on iPad.
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: 160), spacing: MistScheme.tileGap)]
+    private static let minTileWidth: CGFloat = 160
+
+    /// The apps and the gap for the ones to come, in two, three or six columns. Two on an iPhone.
+    private var tiles: some View {
+        ViewThatFits(in: .horizontal) {
+            grid(columns: 6)
+            grid(columns: 3)
+            grid(columns: 2)
+        }
+    }
+
+    private func grid(columns: Int) -> some View {
+        let apps: [NextcloudApp?] = NextcloudApp.allCases + [nil]
+        return Grid(horizontalSpacing: MistScheme.tileGap, verticalSpacing: MistScheme.tileGap) {
+            ForEach(Array(stride(from: 0, to: apps.count, by: columns)), id: \.self) { start in
+                GridRow {
+                    ForEach(apps[start..<min(start + columns, apps.count)], id: \.self) { app in
+                        Group {
+                            if let app {
+                                AppCard(app: app) { selectedApp = app }
+                            } else {
+                                MoreAppsCard()
+                            }
+                        }
+                        // The ideal one is what says whether they fit.
+                        .frame(idealWidth: Self.minTileWidth, maxWidth: .infinity)
+                    }
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -37,19 +66,8 @@ struct HomeView: View {
                             .padding(.top, 20)
                             .padding(.bottom, 22)
 
-                        LazyVGrid(columns: columns, spacing: MistScheme.tileGap) {
-                            AppCard(app: .deck) { selectedApp = .deck }
-                            AppCard(app: .bookmarks) { selectedApp = .bookmarks }
-                            AppCard(app: .news) { selectedApp = .news }
-                            AppCard(app: .notes) { selectedApp = .notes }
-                        }
-                        .padding(.horizontal, MistScheme.pad)
-
-                        // "More apps" goes full width below the grid, not as one more cell: it is a dotted row, not
-                        // an app card.
-                        MoreAppsCard()
+                        tiles
                             .padding(.horizontal, MistScheme.pad)
-                            .padding(.top, 14)
                             .padding(.bottom, 24)
                     }
                 }
@@ -108,6 +126,10 @@ struct HomeView: View {
             appRootView(for: app, onDismiss: { selectedApp = nil })
                 .appEnvironment(themeManager, authManager)
         }
+        // A section that goes away with something open over it may not say that it has closed.
+        .onChange(of: selectedApp) { _, app in
+            if app == nil { layout.end() }
+        }
     }
 
     // MARK: - Size-class-aware presentation routing
@@ -120,7 +142,7 @@ struct HomeView: View {
     /// section would be rebuilt as an iPad cover on rotation. See `isPadLayout`.
     private var pushBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { isPadLayout(horizontalSizeClass) ? nil : selectedApp },
+            get: { layout.isPad(horizontalSizeClass) ? nil : selectedApp },
             set: { selectedApp = $0 }
         )
     }
@@ -129,7 +151,7 @@ struct HomeView: View {
     /// NavigationSplitView is not nested inside the home's NavigationStack.
     private var coverBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { isPadLayout(horizontalSizeClass) ? selectedApp : nil },
+            get: { layout.isPad(horizontalSizeClass) ? selectedApp : nil },
             // When the iPad window narrows (Split View, 1/3 window) the cover closes because the `get`
             // becomes `nil`, and SwiftUI writes that `nil` here. It is not a user "back" (the cover only
             // closes with its own button, which sets `selectedApp` by hand), so it is ignored: otherwise the
@@ -190,6 +212,10 @@ struct HomeView: View {
             BookmarksRootView(onDismiss: onDismiss)
         case .notes:
             NotesRootView(onDismiss: onDismiss)
+        case .tripbook:
+            TripbookRootView(layout: layout, onDismiss: onDismiss)
+        case .tasks:
+            TasksRootView(onDismiss: onDismiss)
         }
     }
 }
@@ -203,6 +229,8 @@ struct AppCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let app: NextcloudApp
     let onTap: () -> Void
+
+    static let height: CGFloat = 158
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
@@ -227,7 +255,7 @@ struct AppCard: View {
             .padding(.horizontal, MistScheme.tilePadSide)
             .padding(.top, MistScheme.tilePadTop)
             .padding(.bottom, MistScheme.tilePadBottom)
-            .frame(height: 158, alignment: .topLeading)
+            .frame(height: Self.height, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .mistCard()
         }
@@ -238,46 +266,53 @@ struct AppCard: View {
 
 // MARK: - More Apps
 
-/// Dotted row for "what is not there yet". It has no glass on purpose: it is a marked gap, not one
-/// more card, and with glass it would compete with the real apps.
+/// Dotted tile for "what is not there yet", as big as the others. It has no glass on purpose: it is a marked gap, not
+/// one more card, and with glass it would compete with the real apps.
 struct MoreAppsCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
-        HStack(spacing: 14) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(s.secondary)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(s.fieldBg))
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("More apps")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(s.label)
-                Text("Files, Talk, Photos…")
-                    .font(.system(size: 13))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(s.secondary)
+                    .frame(width: 50, height: 50)
+                    .background(Circle().fill(s.fieldBg))
+                    .accessibilityHidden(true)
+                Spacer(minLength: 4)
+                Text("SOON")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(s.warn))
             }
 
-            Spacer(minLength: 8)
+            Text("More apps")
+                .font(.system(size: 17, weight: .semibold))
+                .tracking(-0.43)
+                .foregroundStyle(s.secondary)
+                .padding(.top, 15)
 
-            Text("SOON")
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(s.warn))
+            Text("Files, Talk, Photos…")
+                .font(.system(size: 13))
+                .foregroundStyle(s.secondary)
+                .multilineTextAlignment(.leading)
+                .padding(.top, 3)
         }
-        .padding(.horizontal, 17)
-        .padding(.vertical, 13)
+        .padding(.horizontal, MistScheme.tilePadSide)
+        .padding(.top, MistScheme.tilePadTop)
+        .padding(.bottom, MistScheme.tilePadBottom)
+        .frame(height: AppCard.height, alignment: .topLeading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay {
-            RoundedRectangle(cornerRadius: MistScheme.smallRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: MistScheme.cardRadius, style: .continuous)
                 .strokeBorder(s.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

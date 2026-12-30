@@ -4,6 +4,7 @@ import android.app.Application
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.desarrollodroide.nextcloudapps.di.appModule
+import com.desarrollodroide.nextcloudapps.feature.tripbook.di.tripbookPlatformModule
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -47,6 +48,7 @@ class NextcloudApplication : Application() {
             androidContext(applicationContext)
             modules(
                 appModule,
+                tripbookPlatformModule,
                 module { single { PlatformAccountData(::forgetAccount) } }
             )
         }
@@ -62,7 +64,7 @@ class NextcloudApplication : Application() {
                     if (account == null) {
                         flowOf(0)
                     } else {
-                        get<ObservePendingOfflineChangesUseCase>()(account, includeNews = false)
+                        get<ObservePendingOfflineChangesUseCase>()(account, includeReading = false)
                     }
                 }
                 .map { it > 0 }

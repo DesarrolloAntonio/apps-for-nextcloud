@@ -48,7 +48,7 @@
     <string name="settings_are_you_sure_you_want_to_logout_from">Are you sure you want to logout from Nextcloud? You will need to login again to access your apps.</string>
     <string name="settings_share_suggestions_cleared">Share suggestions cleared</string>
     <string name="settings_no_app_found_to_open_google_play">No app found to open Google Play</string>
-    <string name="settings_share_app_text">Deck, Notes, News and Bookmarks for your Nextcloud, in one app: %1$s</string>
+    <string name="settings_share_app_text">Deck, Notes, Tasks, News and Bookmarks for your Nextcloud, in one app: %1$s</string>
     <string name="settings_no_email_app_found">No email app found</string>
     <string name="settings_disclaimer">Apps for Nextcloud is an independent app, not affiliated with or endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.</string>
     <string name="settings_custom">Custom</string>

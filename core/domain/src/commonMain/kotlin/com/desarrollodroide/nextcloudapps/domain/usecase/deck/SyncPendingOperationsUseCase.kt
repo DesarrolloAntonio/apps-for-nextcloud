@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -68,7 +69,7 @@ class SyncPendingOperationsUseCase(
      * discarded change would stay on the device.
      */
     suspend fun discardPendingOperation(operation: PendingSyncOperation): Result<Unit> {
-        return runCatching {
+        return suspendRunCatching {
             when (operation.type) {
                 PendingSyncOperationType.CARD_CREATE -> {
                     // Card was created offline, delete it locally

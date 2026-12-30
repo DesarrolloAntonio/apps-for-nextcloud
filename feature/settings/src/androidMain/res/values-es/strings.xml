@@ -48,7 +48,7 @@
     <string name="settings_are_you_sure_you_want_to_logout_from">¿Seguro que quieres cerrar sesión en Nextcloud? Tendrás que volver a iniciar sesión para usar tus apps.</string>
     <string name="settings_share_suggestions_cleared">Sugerencias al compartir borradas</string>
     <string name="settings_no_app_found_to_open_google_play">No hay ninguna app para abrir Google Play</string>
-    <string name="settings_share_app_text">Deck, Notes, News y Bookmarks de tu Nextcloud, en una sola app: %1$s</string>
+    <string name="settings_share_app_text">Deck, Notes, Tasks, News y Bookmarks de tu Nextcloud, en una sola app: %1$s</string>
     <string name="settings_no_email_app_found">No hay ninguna app de correo</string>
     <string name="settings_disclaimer">Apps for Nextcloud es una app independiente, sin relación con Nextcloud GmbH y sin su respaldo. Nextcloud es una marca de Nextcloud GmbH.</string>
     <string name="settings_custom">Personalizada</string>

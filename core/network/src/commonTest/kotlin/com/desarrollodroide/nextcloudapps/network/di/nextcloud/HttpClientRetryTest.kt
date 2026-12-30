@@ -10,8 +10,10 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.delay
@@ -62,6 +64,30 @@ class HttpClientRetryTest {
 
         assertEquals(HttpStatusCode.OK, client.get(url).status)
         assertEquals(3, requests)
+    }
+
+    @Test
+    fun `a DAV read whose answer does not arrive is asked for again`() = runTest {
+        for (read in listOf("PROPFIND", "REPORT")) {
+            requests = 0
+            val client = client {
+                if (requests < 3) throw SocketTimeoutException("read timed out")
+                respond("")
+            }
+
+            assertEquals(HttpStatusCode.OK, client.request(url) { method = HttpMethod(read) }.status, read)
+            assertEquals(3, requests, read)
+        }
+    }
+
+    @Test
+    fun `moving a DAV resource is not sent again`() = runTest {
+        // The pair of the one above: the first one may have moved it, and the second would not find it.
+        val client = client { throw SocketTimeoutException("read timed out") }
+
+        assertFails { client.request(url) { method = HttpMethod("MOVE") } }
+
+        assertEquals(1, requests)
     }
 
     @Test

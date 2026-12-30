@@ -1,479 +1,430 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
-import android.content.ClipData
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.toClipEntry
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkDetailSheet
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.AddTagsDialog
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.CreateBookmarkDialog
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.EditBookmarkDialog
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.FolderDetailsDialog
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.FolderPickerDialog
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.ShareFolderActions
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.ShareFolderDialog
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canManage
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.destinationsFor
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
+import com.desarrollodroide.nextcloudapps.feature.ui.components.NameDialog
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
-import kotlinx.coroutines.launch
+import java.io.Serializable
+
+/**
+ * What the screen opens on top of the panes, apart from what the ViewModel has open.
+ *
+ * It is saved when the Activity is recreated, so the bookmarks go by their id and are looked up in the state.
+ */
+sealed interface BookmarksDialog : Serializable {
+    data object New : BookmarksDialog
+    data class Edit(val bookmarkId: Int) : BookmarksDialog
+    data class Move(val bookmarkId: Int) : BookmarksDialog
+    data class Delete(val bookmarkId: Int) : BookmarksDialog
+    data class DeleteForever(val bookmarkId: Int) : BookmarksDialog
+    data class DeleteTag(val tag: String) : BookmarksDialog
+
+    // Of the bookmarks that are ticked.
+    data object TagSelection : BookmarksDialog
+    data object MoveSelection : BookmarksDialog
+    data object DeleteSelection : BookmarksDialog
+
+    // Of the folders that are ticked.
+    data object MoveFolders : BookmarksDialog
+    data object DeleteFolders : BookmarksDialog
+}
 
 /** All the dialogs shared between the panes of the adaptive screen. */
 @Composable
-fun BookmarksDialogs(
-    uiState: BookmarksUiState,
+internal fun BookmarksDialogs(
+    state: BookmarksUiState,
     viewModel: BookmarksViewModel,
-    showCreateDialog: Boolean,
-    onDismissCreate: () -> Unit,
-    editingBookmark: Bookmark?,
-    onDismissEdit: () -> Unit,
-    bookmarkToDelete: Bookmark?,
-    onDismissDelete: () -> Unit,
-    bookmarkToMove: Bookmark?,
-    onDismissMove: () -> Unit,
-    tagToDelete: String?,
-    onDismissTagDelete: () -> Unit,
-    showBulkDeleteConfirm: Boolean,
-    onDismissBulkDelete: () -> Unit,
-    showBulkMoveDialog: Boolean,
-    onDismissBulkMove: () -> Unit,
-    showBulkTagDialog: Boolean,
-    onDismissBulkTag: () -> Unit,
-    showBulkFolderMoveDialog: Boolean = false,
-    onDismissBulkFolderMove: () -> Unit = {},
-    showBulkFolderDeleteConfirm: Boolean = false,
-    onDismissBulkFolderDelete: () -> Unit = {},
-    /** The detail sheet asks for confirmation through the same path as the ⋮ menu. */
-    onRequestDelete: (Bookmark) -> Unit = {},
-    onBookmarkClick: (Bookmark) -> Unit
+    dialog: BookmarksDialog?,
+    /** Null closes it. */
+    onDialogChange: (BookmarksDialog?) -> Unit,
+    onOpenUrl: (Bookmark) -> Unit
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-
-    if (showCreateDialog) {
-        CreateBookmarkDialog(
-            folders = uiState.folders,
-            currentUserId = uiState.currentUserId,
-            writableSharedFolders = uiState.writableSharedFolders,
-            // Preselect the folder the user is currently viewing (if any), like the iOS sheet.
-            initialFolderId = uiState.selectedFolder?.id,
-            onDismiss = onDismissCreate,
-            onCreate = { url, title, description, tags, folderId ->
-                viewModel.createBookmark(url, title, description, tags, folderId = folderId ?: -1)
-                onDismissCreate()
-            }
-        )
+    val onDismiss = { onDialogChange(null) }
+    when (dialog) {
+        null -> Unit
+        BookmarksDialog.New -> NewBookmark(state, viewModel, onDismiss)
+        is BookmarksDialog.Edit ->
+            state.bookmark(dialog.bookmarkId)?.let { EditBookmark(it, viewModel, onDismiss) }
+        is BookmarksDialog.Move ->
+            state.bookmark(dialog.bookmarkId)?.let { MoveBookmark(it, state, viewModel, onDismiss) }
+        is BookmarksDialog.Delete ->
+            state.bookmark(dialog.bookmarkId)?.let { DeleteBookmark(it, viewModel, onDismiss) }
+        is BookmarksDialog.DeleteForever ->
+            state.bookmark(dialog.bookmarkId)?.let { DeleteForever(it, viewModel, onDismiss) }
+        is BookmarksDialog.DeleteTag -> DeleteTag(dialog.tag, viewModel, onDismiss)
+        BookmarksDialog.TagSelection -> TagSelection(state, viewModel, onDismiss)
+        BookmarksDialog.MoveSelection -> MoveSelection(state, viewModel, onDismiss)
+        BookmarksDialog.DeleteSelection -> DeleteSelection(state.selectedBookmarks.size, viewModel, onDismiss)
+        BookmarksDialog.MoveFolders -> MoveFolders(state, viewModel, onDismiss)
+        BookmarksDialog.DeleteFolders -> DeleteFolders(state.selectedFolders.size, viewModel, onDismiss)
     }
 
-    editingBookmark?.let { bookmark ->
-        EditBookmarkDialog(
-            bookmark = bookmark,
-            onDismiss = onDismissEdit,
-            onSave = { title, url, description, tags ->
-                viewModel.updateBookmark(bookmark, title, description, tags, url)
-                onDismissEdit()
-            }
-        )
-    }
-
-    bookmarkToDelete?.let { bookmark ->
-        DeleteBookmarkDialog(
-            bookmarkTitle = bookmark.title,
-            onDismiss = onDismissDelete,
-            onConfirm = {
-                viewModel.deleteBookmark(bookmark.id)
-                onDismissDelete()
-            }
-        )
-    }
-
-    bookmarkToMove?.let { bookmark ->
-        FolderPickerDialog(
-            title = stringResource(R.string.bookmarks_move_bookmark),
-            folders = uiState.folders,
-            currentUserId = uiState.currentUserId,
-            writableSharedFolders = uiState.writableSharedFolders,
-            onDismiss = onDismissMove,
-            onFolderSelected = { folderId ->
-                viewModel.moveBookmarkToFolder(bookmark, folderId)
-                onDismissMove()
-            }
-        )
-    }
-
-    // Folder dialogs
-    if (uiState.showCreateFolderDialog) {
-        CreateFolderDialog(
-            onDismiss = { viewModel.dismissCreateFolderDialog() },
-            onCreate = { title -> viewModel.createFolder(title) }
-        )
-    }
-
-    uiState.editingFolder?.let { folder ->
-        RenameFolderDialog(
-            currentTitle = folder.title,
-            onDismiss = { viewModel.dismissEditFolder() },
-            onRename = { newTitle -> viewModel.renameFolder(folder, newTitle) }
-        )
-    }
-
-    uiState.folderToDelete?.let { folder ->
-        DeleteFolderDialog(
-            folderTitle = folder.title,
-            onDismiss = { viewModel.dismissDeleteFolder() },
-            onConfirm = { viewModel.deleteFolder(folder) }
-        )
-    }
-
-    if (uiState.showMoveFolderPicker) {
-        uiState.movingFolder?.let { folder ->
-            FolderPickerDialog(
-                title = stringResource(R.string.bookmarks_move_folder),
-                folders = uiState.folders,
-                currentUserId = uiState.currentUserId,
-                writableSharedFolders = uiState.writableSharedFolders,
-                excludeFolderId = folder.id,
-                // Exclude its DESCENDANTS too: the server does not allow a folder inside itself (`PUT /folder/{id}`
-                // with a descendant as `parent_folder` returns `Unsupported operation`), so they would be
-                // destinations that always fail.
-                excludeFolderIds = descendantsOf(folder.id, uiState.folders),
-                onDismiss = { viewModel.dismissMoveFolderPicker() },
-                onFolderSelected = { targetId ->
-                    viewModel.moveFolder(folder, targetId)
-                }
-            )
-        }
-    }
-
-    // Tag dialogs
-    uiState.editingTag?.let { tag ->
-        RenameTagDialog(
-            currentTag = tag,
-            onDismiss = { viewModel.dismissEditTag() },
-            onRename = { newTag -> viewModel.renameTag(tag, newTag) }
-        )
-    }
-
-    tagToDelete?.let { tag ->
-        AlertDialog(
-            onDismissRequest = onDismissTagDelete,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(stringResource(R.string.bookmarks_delete_tag)) },
-            text = { Text(stringResource(R.string.bookmarks_are_you_sure_you_want_to_delete_the_tag_it, tag)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteTag(tag)
-                        onDismissTagDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(stringResource(UiR.string.common_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissTagDelete) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
-            }
-        )
-    }
-
-    // Folder details dialog
-    uiState.folderToShowDetails?.let { folder ->
+    if (state.showCreateFolderDialog) NewFolder(viewModel)
+    state.editingFolder?.let { RenameFolder(it, viewModel) }
+    state.movingFolder?.takeIf { state.showMoveFolderPicker }?.let { MoveFolder(it, state, viewModel) }
+    state.folderToDelete?.let { DeleteFolder(it, viewModel) }
+    state.sharingFolder?.let { ShareFolder(it, state, viewModel) }
+    state.folderToShowDetails?.let { folder ->
         FolderDetailsDialog(
             folder = folder,
-            bookmarkCount = uiState.folderCounts[folder.id] ?: 0,
-            onDismiss = { viewModel.dismissFolderDetails() }
+            bookmarkCount = state.folderCounts[folder.id] ?: 0,
+            onDismiss = viewModel::dismissFolderDetails
         )
     }
 
-    // Share folder dialog
-    uiState.sharingFolder?.let { folder ->
-        ShareFolderDialog(
-            folderTitle = folder.title,
-            shares = uiState.folderShares,
-            publicLink = uiState.folderPublicLink,
-            isLoading = uiState.isLoadingShares,
-            onDismiss = { viewModel.dismissShareFolder() },
-            onShareWithUser = { username, canWrite, canShare ->
-                viewModel.shareWithUser(username, canWrite, canShare)
-            },
-            onUpdatePermissions = { shareId, canWrite, canShare ->
-                viewModel.updateSharePermissions(shareId, canWrite, canShare)
-            },
-            onDeleteShare = { viewModel.deleteShare(it) },
-            onTogglePublicLink = { viewModel.togglePublicLink() },
-            // The dialog cannot show the public link in full or let it be selected, so copying is the only way to use
-            // it.
-            onCopyPublicLink = { link ->
-                val clip = ClipData.newPlainText("plain text", link)
-                scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
-            }
+    state.editingTag?.let { RenameTag(it, viewModel) }
+
+    state.selectedBookmark?.let { bookmark ->
+        BookmarkDetails(
+            bookmark = bookmark,
+            state = state,
+            viewModel = viewModel,
+            onOpenUrl = onOpenUrl,
+            onDelete = { onDialogChange(BookmarksDialog.Delete(bookmark.id)) }
         )
     }
+}
 
-    // Bookmark detail sheet
-    uiState.selectedBookmark?.let { bookmark ->
-SelectionContainer {
-            BookmarkDetailSheet(
-                bookmark = bookmark,
-                availableTags = uiState.tags,
-                allFolders = uiState.folders,
-                onDismiss = { viewModel.selectBookmark(null) },
-                onSave = { title, description, tags, url ->
-                    viewModel.updateBookmark(bookmark, title, description, tags, url)
-                },
-                onOpenUrl = {
-                    viewModel.clickBookmark(bookmark)
-                    onBookmarkClick(bookmark)
-                },
-                // Deleting from here asks for confirmation too, like the ⋮ menu and the bulk action.
-                onDelete = {
-                    viewModel.selectBookmark(null)
-                    onRequestDelete(bookmark)
-                }
-            )
+private fun BookmarksUiState.bookmark(id: Int): Bookmark? =
+    bookmarks.find { it.id == id } ?: selectedBookmark?.takeIf { it.id == id }
+
+// region A bookmark
+
+@Composable
+private fun NewBookmark(state: BookmarksUiState, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    CreateBookmarkDialog(
+        folders = remember(state.folders, state.currentUserId, state.writableSharedFolders) {
+            state.folders.destinationsFor(state.currentUserId, state.writableSharedFolders)
+        },
+        // The one the user is in, like the iOS sheet.
+        initialFolderId = state.selectedFolder?.id,
+        onDismiss = onDismiss,
+        onCreate = { url, title, description, tags, folderId ->
+            viewModel.createBookmark(url, title, description, tags, folderId = folderId ?: -1)
+            onDismiss()
         }
-    }
+    )
+}
 
-    // Bulk operation dialogs
-    if (showBulkDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = onDismissBulkDelete,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(pluralStringResource(
-                R.plurals.bookmarks_move_bookmarks_to_trash,
-                uiState.selectedBookmarks.size,
-                uiState.selectedBookmarks.size
-            )) },
-            // With one bookmark selected, both the title and the body must be singular.
-            text = {
-                val one = uiState.selectedBookmarks.size == 1
-                Text(
-                    if (one) {
-                        stringResource(R.string.bookmarks_this_bookmark_will_be_moved_to_the_trash)
-                    } else {
-                        stringResource(R.string.bookmarks_selected_bookmarks_will_be_moved_to_the)
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteSelectedBookmarks()
-                        onDismissBulkDelete()
-                    }
-                ) {
-                    Text(stringResource(R.string.bookmarks_move_to_trash))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissBulkDelete) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
-            }
-        )
-    }
+@Composable
+private fun EditBookmark(bookmark: Bookmark, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    EditBookmarkDialog(
+        bookmark = bookmark,
+        onDismiss = onDismiss,
+        onSave = { title, url, description, tags ->
+            viewModel.updateBookmark(bookmark, title, description, tags, url)
+            onDismiss()
+        }
+    )
+}
 
-    // Deleting folders in bulk asks for confirmation (what is inside goes with the folder), just
-    // like deleting a single one.
-    if (showBulkFolderDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = onDismissBulkFolderDelete,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(pluralStringResource(
-                R.plurals.bookmarks_delete_folders,
-                uiState.selectedFolders.size,
-                uiState.selectedFolders.size
-            )) },
-            text = {
-                val single = uiState.selectedFolders.size == 1
-                Text(
-                    if (single) {
-                        stringResource(R.string.bookmarks_the_folder_and_the_bookmarks_inside_it_will)
-                    } else {
-                        stringResource(R.string.bookmarks_the_folders_and_the_bookmarks_inside_them)
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteSelectedFolders()
-                        onDismissBulkFolderDelete()
-                    }
-                ) {
-                    Text(stringResource(UiR.string.common_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissBulkFolderDelete) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
-            }
-        )
-    }
+@Composable
+private fun MoveBookmark(
+    bookmark: Bookmark,
+    state: BookmarksUiState,
+    viewModel: BookmarksViewModel,
+    onDismiss: () -> Unit
+) {
+    FolderPickerDialog(
+        title = stringResource(R.string.bookmarks_move_bookmark),
+        folders = state.folders,
+        canChoose = state::canManage,
+        onDismiss = onDismiss,
+        onFolderSelected = { folderId ->
+            viewModel.moveBookmarkToFolder(bookmark, folderId)
+            onDismiss()
+        }
+    )
+}
 
-    if (showBulkMoveDialog) {
-        FolderPickerDialog(
-            title = pluralStringResource(
-                R.plurals.bookmarks_move_bookmarks,
-                uiState.selectedBookmarks.size,
-                uiState.selectedBookmarks.size
-            ),
-            folders = uiState.folders,
-            currentUserId = uiState.currentUserId,
-            writableSharedFolders = uiState.writableSharedFolders,
-            onDismiss = onDismissBulkMove,
-            onFolderSelected = { folderId ->
-                viewModel.moveSelectedToFolder(folderId)
-                onDismissBulkMove()
-            }
-        )
-    }
+@Composable
+private fun DeleteBookmark(bookmark: Bookmark, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.bookmarks_move_to_trash),
+        text = stringResource(R.string.bookmarks_will_be_moved_to_the_trash_you_can_restore, bookmark.title),
+        onDismiss = onDismiss,
+        onConfirm = {
+            viewModel.deleteBookmark(bookmark.id)
+            onDismiss()
+        },
+        confirmText = stringResource(R.string.bookmarks_move_to_trash),
+        confirmTestTag = "bm_dlg_delete_bookmark_confirm",
+        cancelTestTag = "bm_dlg_delete_bookmark_cancel",
+        isDestructive = false
+    )
+}
 
-    if (showBulkFolderMoveDialog) {
-        FolderPickerDialog(
-            title = pluralStringResource(
-                R.plurals.bookmarks_move_folders,
-                uiState.selectedFolders.size,
-                uiState.selectedFolders.size
-            ),
-            folders = uiState.folders,
-            currentUserId = uiState.currentUserId,
-            writableSharedFolders = uiState.writableSharedFolders,
-            excludeFolderIds = uiState.selectedFolders,
-            onDismiss = onDismissBulkFolderMove,
-            onFolderSelected = { folderId ->
-                viewModel.moveSelectedFolders(folderId)
-                onDismissBulkFolderMove()
-            }
-        )
-    }
+/** From the trash, with no way back. */
+@Composable
+private fun DeleteForever(bookmark: Bookmark, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.bookmarks_delete_permanently_question),
+        text = stringResource(
+            R.string.bookmarks_will_be_permanently_deleted_this_action,
+            bookmark.title.ifBlank { bookmark.url }
+        ),
+        icon = Icons.Default.DeleteForever,
+        onDismiss = onDismiss,
+        onConfirm = {
+            viewModel.permanentlyDeleteBookmark(bookmark)
+            onDismiss()
+        }
+    )
+}
 
-    if (showBulkTagDialog) {
-        BulkTagDialog(
-            availableTags = uiState.tags,
-            onDismiss = onDismissBulkTag,
-            onApply = { tags ->
-                viewModel.addTagsToSelected(tags)
-                onDismissBulkTag()
+@Composable
+private fun BookmarkDetails(
+    bookmark: Bookmark,
+    state: BookmarksUiState,
+    viewModel: BookmarksViewModel,
+    onOpenUrl: (Bookmark) -> Unit,
+    onDelete: () -> Unit
+) {
+    SelectionContainer {
+        BookmarkDetailSheet(
+            bookmark = bookmark,
+            availableTags = state.tags,
+            allFolders = state.folders,
+            onDismiss = { viewModel.selectBookmark(null) },
+            onSave = { title, description, tags, url ->
+                viewModel.updateBookmark(bookmark, title, description, tags, url)
+            },
+            onOpenUrl = {
+                viewModel.clickBookmark(bookmark)
+                onOpenUrl(bookmark)
+            },
+            // Deleting from here asks for confirmation too, like the ⋮ menu and the bulk action.
+            onDelete = {
+                viewModel.selectBookmark(null)
+                onDelete()
             }
         )
     }
 }
 
-@Composable
-private fun BulkTagDialog(
-    availableTags: List<String>,
-    onDismiss: () -> Unit,
-    onApply: (List<String>) -> Unit
-) {
-    var tagsText by rememberSaveable { mutableStateOf("") }
+// endregion
 
-    AlertDialog(
-        // Without `imePadding` the buttons are hidden UNDER the keyboard.
-        modifier = Modifier.imePadding(),
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.bookmarks_add_tags_title_case)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = tagsText,
-                    onValueChange = { tagsText = it },
-                    label = { Text(stringResource(R.string.bookmarks_tags_comma_separated)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                if (availableTags.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.bookmarks_suggestions),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(availableTags.take(10)) { tag ->
-                            AssistChip(
-                                onClick = {
-                                    tagsText = if (tagsText.isBlank()) tag
-                                    else "$tagsText, $tag"
-                                },
-                                label = { Text(tag, fontSize = 12.sp) },
-                                modifier = Modifier.height(28.dp)
-                            )
-                        }
-                    }
-                }
-            }
+// region The bookmarks that are ticked
+
+@Composable
+private fun TagSelection(state: BookmarksUiState, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    AddTagsDialog(
+        availableTags = state.tags,
+        onDismiss = onDismiss,
+        onApply = { tags ->
+            viewModel.addTagsToSelected(tags)
+            onDismiss()
+        }
+    )
+}
+
+@Composable
+private fun MoveSelection(state: BookmarksUiState, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    val count = state.selectedBookmarks.size
+    FolderPickerDialog(
+        title = pluralStringResource(R.plurals.bookmarks_move_bookmarks, count, count),
+        folders = state.folders,
+        canChoose = state::canManage,
+        onDismiss = onDismiss,
+        onFolderSelected = { folderId ->
+            viewModel.moveSelectedToFolder(folderId)
+            onDismiss()
+        }
+    )
+}
+
+@Composable
+private fun DeleteSelection(count: Int, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    ConfirmDeleteDialog(
+        title = pluralStringResource(R.plurals.bookmarks_move_bookmarks_to_trash, count, count),
+        // With one bookmark selected, both the title and the body must be singular.
+        text = stringResource(
+            if (count == 1) R.string.bookmarks_this_bookmark_will_be_moved_to_the_trash
+            else R.string.bookmarks_selected_bookmarks_will_be_moved_to_the
+        ),
+        onDismiss = onDismiss,
+        onConfirm = {
+            viewModel.deleteSelectedBookmarks()
+            onDismiss()
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val tags = parseTags(tagsText, known = availableTags)
-                    if (tags.isNotEmpty()) onApply(tags)
-                },
-                enabled = tagsText.isNotBlank()
-            ) {
-                Text(stringResource(UiR.string.common_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(UiR.string.common_cancel))
-            }
+        confirmText = stringResource(R.string.bookmarks_move_to_trash),
+        isDestructive = false
+    )
+}
+
+// endregion
+
+// region Folders
+
+@Composable
+private fun NewFolder(viewModel: BookmarksViewModel) {
+    NameDialog(
+        title = stringResource(R.string.bookmarks_new_folder),
+        icon = Icons.Default.CreateNewFolder,
+        label = stringResource(UiR.string.common_folder_name),
+        emptyError = stringResource(R.string.bookmarks_folder_name_cannot_be_empty),
+        confirmText = stringResource(UiR.string.common_create),
+        onDismiss = viewModel::dismissCreateFolderDialog,
+        onConfirm = viewModel::createFolder,
+        placeholder = stringResource(R.string.bookmarks_my_folder),
+        inputTestTag = "bm_dlg_create_folder_name",
+        confirmTestTag = "bm_dlg_create_folder_confirm",
+        cancelTestTag = "bm_dlg_create_folder_cancel"
+    )
+}
+
+@Composable
+private fun RenameFolder(folder: Folder, viewModel: BookmarksViewModel) {
+    NameDialog(
+        title = stringResource(R.string.bookmarks_rename_folder),
+        icon = Icons.Default.Edit,
+        label = stringResource(UiR.string.common_folder_name),
+        emptyError = stringResource(R.string.bookmarks_folder_name_cannot_be_empty),
+        confirmText = stringResource(UiR.string.common_rename),
+        onDismiss = viewModel::dismissEditFolder,
+        onConfirm = { newTitle -> viewModel.renameFolder(folder, newTitle) },
+        initialName = folder.title,
+        inputTestTag = "bm_dlg_rename_folder_name",
+        confirmTestTag = "bm_dlg_rename_folder_confirm",
+        cancelTestTag = "bm_dlg_rename_folder_cancel"
+    )
+}
+
+/** The server does not allow a folder inside itself. Without it there is no way to the ones it has inside either. */
+@Composable
+private fun MoveFolder(folder: Folder, state: BookmarksUiState, viewModel: BookmarksViewModel) {
+    FolderPickerDialog(
+        title = stringResource(R.string.bookmarks_move_folder),
+        folders = state.folders,
+        canChoose = { it.id != folder.id && state.canManage(it) },
+        onDismiss = viewModel::dismissMoveFolderPicker,
+        onFolderSelected = { targetId -> viewModel.moveFolder(folder, targetId) }
+    )
+}
+
+@Composable
+private fun MoveFolders(state: BookmarksUiState, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    val count = state.selectedFolders.size
+    FolderPickerDialog(
+        title = pluralStringResource(R.plurals.bookmarks_move_folders, count, count),
+        folders = state.folders,
+        canChoose = { it.id !in state.selectedFolders && state.canManage(it) },
+        onDismiss = onDismiss,
+        onFolderSelected = { folderId ->
+            viewModel.moveSelectedFolders(folderId)
+            onDismiss()
         }
     )
 }
 
 /**
- * The ids of everything under [root], at any depth.
- *
- * It walks `parentFolder` over the flat list instead of `children`, which can be null in `uiState`.
- * The loop stops when a pass adds nothing, so a cycle in the data (the server does not allow
- * creating one, but the local cache could carry it) cannot hang it.
+ * Deleting a folder sends it to the trash with everything inside. The bookmarks do not show up there on their own, but
+ * they come back when the folder is restored.
  */
-private fun descendantsOf(root: Int, all: List<Folder>): Set<Int> {
-    val found = mutableSetOf(root)
-    do {
-        val before = found.size
-        all.forEach { if (it.parentFolder in found) found += it.id }
-    } while (found.size != before)
-    return found - root
+@Composable
+private fun DeleteFolder(folder: Folder, viewModel: BookmarksViewModel) {
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.bookmarks_move_folder_to_trash),
+        text = stringResource(R.string.bookmarks_goes_to_the_trash_with_its_subfolders_and, folder.title),
+        onDismiss = viewModel::dismissDeleteFolder,
+        onConfirm = { viewModel.deleteFolder(folder) },
+        confirmText = stringResource(R.string.bookmarks_move_to_trash),
+        confirmTestTag = "bm_dlg_delete_folder_confirm",
+        cancelTestTag = "bm_dlg_delete_folder_cancel"
+    )
 }
+
+/** Several ask for confirmation (what is inside goes with the folder), just like a single one. */
+@Composable
+private fun DeleteFolders(count: Int, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    ConfirmDeleteDialog(
+        title = pluralStringResource(R.plurals.bookmarks_delete_folders, count, count),
+        text = stringResource(
+            if (count == 1) R.string.bookmarks_the_folder_and_the_bookmarks_inside_it_will
+            else R.string.bookmarks_the_folders_and_the_bookmarks_inside_them
+        ),
+        onDismiss = onDismiss,
+        onConfirm = {
+            viewModel.deleteSelectedFolders()
+            onDismiss()
+        },
+        isDestructive = false
+    )
+}
+
+@Composable
+private fun ShareFolder(folder: Folder, state: BookmarksUiState, viewModel: BookmarksViewModel) {
+    ShareFolderDialog(
+        folder = folder,
+        state = state,
+        actions = ShareFolderActions(
+            onShareWith = viewModel::shareWithUser,
+            onPermissionsChange = viewModel::updateSharePermissions,
+            onRemove = viewModel::deleteShare,
+            onPublicLinkToggle = viewModel::togglePublicLink,
+            // The dialog cannot show the public link in full or let it be selected, so copying is the only way to use
+            // it.
+            onCopyPublicLink = rememberCopyText()
+        ),
+        onDismiss = viewModel::dismissShareFolder
+    )
+}
+
+// endregion
+
+// region Tags
+
+@Composable
+private fun RenameTag(tag: String, viewModel: BookmarksViewModel) {
+    NameDialog(
+        title = stringResource(R.string.bookmarks_rename_tag),
+        icon = Icons.AutoMirrored.Filled.Label,
+        label = stringResource(R.string.bookmarks_tag_name),
+        emptyError = stringResource(R.string.bookmarks_tag_name_cannot_be_empty),
+        confirmText = stringResource(UiR.string.common_rename),
+        onDismiss = viewModel::dismissEditTag,
+        onConfirm = { newTag -> viewModel.renameTag(tag, newTag) },
+        initialName = tag,
+        inputTestTag = "bm_dlg_rename_tag_name",
+        cancelTestTag = "bm_dlg_rename_tag_cancel"
+    )
+}
+
+@Composable
+private fun DeleteTag(tag: String, viewModel: BookmarksViewModel, onDismiss: () -> Unit) {
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.bookmarks_delete_tag),
+        text = stringResource(R.string.bookmarks_are_you_sure_you_want_to_delete_the_tag_it, tag),
+        onDismiss = onDismiss,
+        onConfirm = {
+            viewModel.deleteTag(tag)
+            onDismiss()
+        }
+    )
+}
+
+// endregion

@@ -5,7 +5,10 @@ enum class NextcloudApp {
     DECK,
     BOOKMARKS,
     NEWS,
-    NOTES;
+    NOTES,
+    TRIPBOOK,
+    TASKS,
+    COSPEND;
 
     /**
      * Stable identifier for UI tests (`home_tile_deck`, `home_tile_bookmarks`, …). Selecting the tile by its text

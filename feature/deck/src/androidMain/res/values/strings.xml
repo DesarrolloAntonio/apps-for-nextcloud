@@ -91,7 +91,6 @@
     <string name="deck_nobody_else_has_access_to_this_board">Nobody else has access to this board.</string>
     <string name="deck_color">Color</string>
     <string name="deck_no_color">No color</string>
-    <string name="deck_edit">Edit %1$s</string>
     <string name="deck_add_to_card_upper">ADD TO CARD</string>
     <string name="deck_next">Next</string>
     <string name="deck_select_time">Select time</string>
@@ -168,10 +167,7 @@
     <string name="deck_archived">Archived (%1$s)</string>
     <string name="deck_search_boards">Search boards...</string>
     <string name="deck_board_not_found">Board not found</string>
-    <string name="deck_discard_changes">Discard changes?</string>
     <string name="deck_the_description_has_changes_that_havent">The description has changes that haven\'t been saved.</string>
-    <string name="deck_discard">Discard</string>
-    <string name="deck_keep_editing">Keep editing</string>
     <string name="deck_modified_created">Modified %1$s · Created %2$s</string>
     <string name="deck_files">Files</string>
     <string name="deck_activity">Activity</string>
@@ -260,6 +256,10 @@
     <string name="deck_color_orange">Orange</string>
     <string name="deck_color_gray">Gray</string>
     <string name="deck_color_black">Black</string>
+    <string name="deck_color_red">Red</string>
+    <string name="deck_color_teal">Teal</string>
+    <string name="deck_color_brown">Brown</string>
+    <string name="deck_color_blue_gray">Blue gray</string>
     <string name="deck_color_custom">Custom</string>
     <string name="deck_ok">OK</string>
     <plurals name="deck_active_filters">

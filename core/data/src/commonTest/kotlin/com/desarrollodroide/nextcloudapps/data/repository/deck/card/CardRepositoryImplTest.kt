@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
@@ -12,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeLabelDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakePendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeStackDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -27,6 +29,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUs
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -73,8 +76,18 @@ class CardRepositoryImplTest {
         fakePendingCloneOpDao = fakeDatabase.cloneOps
         repository = CardRepositoryImpl(
             deckApi = fakeDeckApi,
-            database = fakeDatabase
+            database = fakeDatabase,
+            stackRepository = StackRepositoryImpl(
+                fakeDeckApi, fakeDatabase, MapSettings(), SignOutGuard(), transaction = { it() }
+            ),
+            signOutGuard = SignOutGuard(),
+            transaction = { it() }
         )
+        // No card is out of a list, nor a list out of a board.
+        for (id in 1..2) {
+            fakeStackDao.stacks[id] =
+                StackEntity(id = id, title = "List $id", boardId = 1, lastModified = 1000L, order = id)
+        }
     }
 
     // ── Aggregate views do not show what was already deleted ──
@@ -628,6 +641,7 @@ class CardRepositoryImplTest {
         // The clone endpoint resolves labels: the server clone (id 100) comes back WITH a label.
         fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
             .copy(labels = listOf(LabelDTO(id = 77, title = "Action needed", color = "FF0000")))
+        fakeDeckApi.getCardResult = fakeDeckApi.createCardResult
         // The updateCard endpoint returns a BARE card with no resolved labels (real server shape).
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
 
@@ -652,7 +666,9 @@ class CardRepositoryImplTest {
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
             .copy(color = "ff7f50", startdate = "2026-10-08T09:00:00+00:00")
         fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+        fakeDeckApi.getCardResult = fakeDeckApi.createCardResult
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+            .copy(color = "ff7f50", startdate = "2026-10-08T09:00:00+00:00")
 
         val result = repository.cloneCard(account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
 
@@ -982,6 +998,7 @@ class CardRepositoryImplTest {
             cardId = 10
         )
         fakeDeckApi.assignUserResult = assignedUserDTO
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1)
 
         val result = repository.assignUserToCard(
             account = testAccount,
@@ -1008,6 +1025,7 @@ class CardRepositoryImplTest {
     @Test
     fun assignLabelToCard_success_callsApi() = runTest {
         fakeDeckApi.assignLabelSuccess = true
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1)
 
         val result = repository.assignLabelToCard(
             account = testAccount,
@@ -1033,6 +1051,7 @@ class CardRepositoryImplTest {
         // Pre-populate the card in DAO for the optimistic update
         val existingCard = createTestCardEntity(id = 20, stackId = 1, order = 0)
         fakeCardDao.cards[20] = existingCard
+        fakeCardDao.cards[21] = createTestCardEntity(id = 21, stackId = 2, order = 0)
 
         val reorderedDTOs = listOf(
             createTestCardDTO(id = 20, title = "Reordered", stackId = 2, order = 1),
@@ -1059,21 +1078,20 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun `moving a card with a title changed offline does not run over it`() = runTest {
-        // The title is changed offline and, with the network back, the card is moved to another list. The
-        // reorder uploads only the position: overwriting the row with the server copy, SYNCED, would lose the
-        // title.
+    fun `moving a card with a title changed offline takes the title up too`() = runTest {
         fakeCardDao.cards[20] = createTestCardEntity(id = 20, stackId = 1, title = "Title offline", order = 0)
             .copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = "title")
-        fakeDeckApi.reorderCardResult = listOf(createTestCardDTO(id = 20, title = "Original", stackId = 2, order = 0))
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 20, title = "Original", stackId = 1, order = 0)
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 20, title = "Title offline", stackId = 1, order = 0)
+        fakeDeckApi.reorderCardResult =
+            listOf(createTestCardDTO(id = 20, title = "Title offline", stackId = 2, order = 0))
 
         repository.reorderCard(testAccount, boardId = 1, stackId = 1, cardId = 20, order = 0, newStackId = 2)
 
+        assertEquals("Title offline", assertNotNull(fakeDeckApi.lastUpdateCardArgs).title)
         val row = assertNotNull(fakeCardDao.cards[20])
-        assertEquals("Title offline", row.title, "what was written offline stays")
-        assertEquals(2, row.stackId, "and the position is what the server says")
-        assertEquals(SyncStatus.PENDING_UPDATE, row.syncStatus, "and it stays queued to upload the title")
-        assertEquals("title", row.pendingFields)
+        assertEquals("Title offline" to 2, row.title to row.stackId)
+        assertEquals(SyncStatus.SYNCED, row.syncStatus)
     }
 
     @Test

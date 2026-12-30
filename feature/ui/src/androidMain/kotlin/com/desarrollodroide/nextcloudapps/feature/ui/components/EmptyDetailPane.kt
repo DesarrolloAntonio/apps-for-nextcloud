@@ -17,8 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 
 /** What the detail pane shows on a tablet while nothing is selected in the list. */
 @Composable
@@ -57,10 +58,10 @@ fun EmptyDetailPane(
     }
 }
 
-@Preview(showBackground = true)
+@ThemePreviews
 @Composable
 private fun EmptyDetailPanePreview() {
-    MaterialTheme {
+    AppTheme {
         EmptyDetailPane(
             icon = Icons.Outlined.Dashboard,
             title = "Select a board",

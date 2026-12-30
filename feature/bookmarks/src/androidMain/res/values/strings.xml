@@ -83,6 +83,7 @@
     <string name="bookmarks_start_saving_your_favorite_websites_and">Start saving your favorite websites and articles</string>
     <string name="bookmarks_add_your_first_bookmark">Add your first bookmark</string>
     <string name="bookmarks_url">URL *</string>
+    <string name="bookmarks_url_label">URL</string>
     <string name="bookmarks_please_enter_a_valid_url">Please enter a valid URL</string>
     <string name="bookmarks_https_will_be_added_automatically">https:// will be added automatically</string>
     <string name="bookmarks_bookmark_title">Bookmark title</string>

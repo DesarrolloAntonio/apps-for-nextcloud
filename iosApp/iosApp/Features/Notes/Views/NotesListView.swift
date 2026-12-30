@@ -266,11 +266,8 @@ struct NotesListView: View {
 struct NoteConflictSheetView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Binding var isPresented: Bool
-    /// "Keep mine" deletes the server's version and can't be undone; Android confirms first, so iOS
-    /// does too.
-    @State private var confirmKeepMine: Int32? = nil
-    /// "Keep server" discards what you wrote on this device: it is confirmed too (as on Android).
-    @State private var confirmKeepServer: Int32? = nil
+    /// The answer that throws a version away and waits to be confirmed.
+    @State private var waiting: ConflictAnswer<Int32>? = nil
 
     var body: some View {
         NavigationStack {
@@ -293,59 +290,22 @@ struct NoteConflictSheetView: View {
                 }
                 ForEach(viewModel.conflicts, id: \.id) { conflict in
                     Section(conflict.title.isEmpty ? String(localized: "Untitled note") : conflict.title) {
-                        // BOTH versions: choosing from the title alone would be blind, and this can destroy text.
-                        ConflictVersion(label: String(localized: "Yours"), body: conflict.localContent)
-                        ConflictVersion(label: String(localized: "Server"), body: conflict.remoteContent)
-
-                        // Resolving a conflict is a network call and can take 20-30 s: without an indicator the user
-                        // can't tell whether the tap did anything. The ViewModel says when it ends: seen from here, a
-                        // resolution that fails changes nothing.
-                        if viewModel.resolvingConflictId == conflict.id {
-                            HStack(spacing: 8) {
-                                ProgressView()
-                                Text("Resolving…").foregroundStyle(.secondary)
-                            }
-                        } else {
-                            Button("Keep mine") {
-                                confirmKeepMine = conflict.id
-                            }
-                            Button("Keep server") {
-                                confirmKeepServer = conflict.id
-                            }
-                            Button("Keep both") {
-                                viewModel.resolveConflict(noteId: conflict.id, resolution: .keepBoth)
-                            }
+                        // Resolving a conflict is a network call and can take 20-30 s. The ViewModel says when it ends:
+                        // seen from here, a resolution that fails changes nothing.
+                        ConflictChoice(
+                            mine: conflict.localContent,
+                            server: conflict.remoteContent,
+                            isResolving: viewModel.resolvingConflictId == conflict.id
+                        ) { option in
+                            waiting = ConflictAnswer(id: conflict.id, option: option)
                         }
                     }
                 }
             }
             .navigationTitle("Sync conflicts")
             .navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog(
-                "Keeping yours deletes the server version. This can't be undone.",
-                isPresented: Binding(get: { confirmKeepMine != nil }, set: { if !$0 { confirmKeepMine = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button("Delete server version", role: .destructive) {
-                    if let id = confirmKeepMine {
-                        viewModel.resolveConflict(noteId: id, resolution: .keepLocal)
-                    }
-                    confirmKeepMine = nil
-                }
-                Button("Cancel", role: .cancel) { confirmKeepMine = nil }
-            }
-            .confirmationDialog(
-                "Keeping the server version deletes yours. This can't be undone.",
-                isPresented: Binding(get: { confirmKeepServer != nil }, set: { if !$0 { confirmKeepServer = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button("Delete mine", role: .destructive) {
-                    if let id = confirmKeepServer {
-                        viewModel.resolveConflict(noteId: id, resolution: .keepRemote)
-                    }
-                    confirmKeepServer = nil
-                }
-                Button("Cancel", role: .cancel) { confirmKeepServer = nil }
+            .conflictConfirmation($waiting) { id, option in
+                viewModel.resolveConflict(noteId: id, resolution: option.noteResolution)
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -359,26 +319,12 @@ struct NoteConflictSheetView: View {
     }
 }
 
-/// A glimpse of one of the two conflicting versions. Truncated: it is for deciding, not reading.
-private struct ConflictVersion: View {
-    let label: String
-    let body_: String
-
-    init(label: String, body: String) {
-        self.label = label
-        self.body_ = body
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.tint)
-            Text(body_.isEmpty ? String(localized: "(empty)") : body_)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(4)
+private extension ConflictOption {
+    var noteResolution: NoteConflictResolution {
+        switch self {
+        case .mine: return .keepLocal
+        case .server: return .keepRemote
+        case .both: return .keepBoth
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

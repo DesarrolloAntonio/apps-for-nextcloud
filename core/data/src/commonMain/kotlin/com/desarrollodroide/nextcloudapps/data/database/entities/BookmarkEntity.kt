@@ -44,5 +44,15 @@ data class BookmarkEntity @OptIn(ExperimentalTime::class) constructor(
      * The Bookmarks PUT is partial —what is not sent, the server keeps—, so the drain sends only this. `null` =
      * a queued row that does not record its fields: it is sent in full.
      */
-    val pendingFields: String? = null
+    val pendingFields: String? = null,
+    /**
+     * The address the server has, while the new one waits to go up. A new bookmark with this one has to wait too: the
+     * server keeps one per address.
+     */
+    val serverUrl: String? = null,
+    /**
+     * When it went out to be created, in seconds, while the answer is not known. With the date the server gives to each
+     * one, it tells whether one with the same address was made then or was already there.
+     */
+    val sentAt: Long? = null
 )

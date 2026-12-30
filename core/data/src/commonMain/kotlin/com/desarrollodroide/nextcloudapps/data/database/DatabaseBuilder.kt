@@ -6,11 +6,18 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
-/** A builder for the database stored as [fileName], in the place each platform keeps them. */
-internal expect inline fun <reified T : RoomDatabase> databaseBuilder(fileName: String): RoomDatabase.Builder<T>
+/**
+ * A builder for the database stored as [fileName], in the place each platform keeps them.
+ *
+ * @param inBackups `false` for one that must not come back as it was days ago. On Android none of them is backed up.
+ */
+internal expect inline fun <reified T : RoomDatabase> databaseBuilder(
+    fileName: String,
+    inBackups: Boolean = true
+): RoomDatabase.Builder<T>
 
 /**
- * Opens a database with the migration policy shared by the four of them.
+ * Opens a database with the migration policy shared by all of them.
  *
  * Every schema change means: bump `version`, write its `Migration`, and add its instrumented test. The
  * `.json` files in `schemas` are exported by the Room plugin, which is what lets a migration be tested

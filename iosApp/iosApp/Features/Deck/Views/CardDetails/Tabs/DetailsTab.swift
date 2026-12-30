@@ -30,7 +30,6 @@ struct DetailsTab: View {
     let onColorChange: (String?) -> Void
     let onDescriptionChange: (String) -> Void
 
-    private var isDone: Bool { !(card.done?.isEmpty ?? true) }
     private var isArchived: Bool { card.archived }
     private var isReadOnly: Bool { isArchived || !canEdit }
     private var selectedLabels: [ComposeApp.Label] { Array(card.labels ?? []) }
@@ -126,20 +125,20 @@ struct DetailsTab: View {
         let mist = MistScheme.current(colorScheme)
         return Button(action: onMarkAsDone) {
             HStack(spacing: 9) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                Image(systemName: card.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
-                Text(isDone ? String(localized: "card.completed", defaultValue: "Completed") : String(localized: "Mark as done"))
+                Text(card.isDone ? String(localized: "card.completed", defaultValue: "Completed") : String(localized: "Mark as done"))
                     .font(.system(size: 17, weight: .semibold))
-                if isDone, let doneDate = card.done, !doneDate.isEmpty {
-                    Text("· \(DateUtils.formatDateTime(doneDate))")
+                if card.isDone, let doneDate = card.done {
+                    Text("· \(ServerDates.formatDateTime(doneDate))")
                         .font(.system(size: 13))
                         .opacity(0.8)
                 }
             }
-            .foregroundStyle(isDone ? mist.ok : accent.mistOnColor)
+            .foregroundStyle(card.isDone ? mist.ok : accent.mistOnColor)
             .frame(maxWidth: .infinity)
             .frame(height: 48)
-            .background(Capsule().fill(isDone ? mist.okBg : accent))
+            .background(Capsule().fill(card.isDone ? mist.okBg : accent))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("card_mark_done")

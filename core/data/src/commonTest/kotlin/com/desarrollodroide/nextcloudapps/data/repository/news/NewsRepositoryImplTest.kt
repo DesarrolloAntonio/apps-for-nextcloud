@@ -4,14 +4,17 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.FeedUnreadCount
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemMarks
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncMemory
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.CompletableDeferred
@@ -30,6 +33,7 @@ class NewsRepositoryImplTest {
     private lateinit var fakeFeedDao: FakeNewsFeedDao
     private lateinit var fakeFolderDao: FakeNewsFolderDao
     private lateinit var repository: NewsRepositoryImpl
+    private val memory = NewsSyncMemory(MapSettings())
 
     private val testAccount = NextcloudAccount(
         id = "test-id",
@@ -49,7 +53,8 @@ class NewsRepositoryImplTest {
             newsApi = fakeNewsApi,
             newsItemDao = fakeItemDao,
             newsFeedDao = fakeFeedDao,
-            newsFolderDao = fakeFolderDao
+            newsFolderDao = fakeFolderDao,
+            memory = memory
         )
     }
 
@@ -210,7 +215,8 @@ class NewsRepositoryImplTest {
     @Test
     fun fetchOlderItems_afterACutFirstSync_pagesOnFromTheOldestStoredItem() = runTest {
         // The first sync was cut with article 1000 as the oldest one stored.
-        fakeItemDao.minItemId = 1000
+        fakeItemDao.hasItems = true
+        memory.downloadedDownTo = 1000
         fakeNewsApi.getItemsResponses = listOf(
             NewsItemResponseDTO(items = (999L downTo 800L).map { createTestItemDTO(id = it) }),
             NewsItemResponseDTO(items = (799L downTo 750L).map { createTestItemDTO(id = it) })
@@ -224,9 +230,22 @@ class NewsRepositoryImplTest {
     }
 
     @Test
-    fun fetchOlderItems_whenTheFirstSyncWasComplete_asksOnceAndSavesNothing() = runTest {
-        // The pair: with a complete download, all it costs is one request that comes back empty.
-        fakeItemDao.minItemId = 500
+    fun fetchOlderItems_ifTheServerRepeatsThePage_stops() = runTest {
+        fakeItemDao.hasItems = true
+        val page = NewsItemResponseDTO(items = (999L downTo 800L).map { createTestItemDTO(id = it) })
+        fakeNewsApi.getItemsResponses = List(5) { page }
+
+        val result = repository.fetchOlderItems(testAccount)
+
+        assertEquals(200, result.getOrNull())
+        assertEquals(listOf(0L, 800L), fakeNewsApi.getItemsOffsets.toList())
+    }
+
+    @Test
+    fun fetchOlderItems_whenOnlyTheEndIsMissing_asksOnceAndSavesNothing() = runTest {
+        // The pair: with everything downloaded, all it costs is one request that comes back empty.
+        fakeItemDao.hasItems = true
+        memory.downloadedDownTo = 500
         fakeNewsApi.getItemsResponses = listOf(NewsItemResponseDTO(items = emptyList()))
 
         val result = repository.fetchOlderItems(testAccount)
@@ -258,7 +277,7 @@ class NewsRepositoryImplTest {
      */
     @Test
     fun fetchOlderItems_withNothingStored_pagesFromTheNewest() = runTest {
-        fakeItemDao.minItemId = null
+        fakeItemDao.hasItems = false
         fakeNewsApi.getItemsResponses = listOf(
             NewsItemResponseDTO(items = (300L downTo 101L).map { createTestItemDTO(id = it) }),
             NewsItemResponseDTO(items = (100L downTo 51L).map { createTestItemDTO(id = it) })
@@ -434,9 +453,10 @@ private class FakeNewsItemDao : NewsItemDao {
         syncedGuarded.add(itemIds to expected)
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = null
-    var minItemId: Long? = null
-    override suspend fun getMinItemId(accountId: String): Long? = minItemId
-    override suspend fun getPendingSyncItems(accountId: String) = emptyList<NewsItemEntity>()
+    var hasItems = false
+    override suspend fun hasItems(accountId: String) = hasItems
+    override suspend fun getPendingSyncItems(accountId: String) = emptyList<NewsItemMarks>()
+    override suspend fun getPendingAmong(itemIds: List<Long>) = emptyList<NewsItemMarks>()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
 
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
@@ -446,7 +466,8 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun markFeedReadBefore(accountId: String, feedId: Long, oldestId: Long) = Unit
-    override suspend fun getStoredIds(accountId: String, itemIds: List<Long>): List<Long> = itemIds
+    override suspend fun getStoredIds(accountId: String, itemIds: List<Long>): List<Long> =
+        itemIds.filter { id -> upsertedItems.any { it.id == id } }
     /** Ids marked with an exact scope. */
     val readByExactIds = mutableListOf<Long>()
     override suspend fun markPendingRead(

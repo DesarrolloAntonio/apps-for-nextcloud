@@ -6,6 +6,7 @@ typealias NewsViewModel = NewsNewsViewModel
 typealias NewsUiState = NewsNewsUiState
 typealias NewsFilter = NewsNewsFilter
 typealias NewsSettings = NewsNewsSettings
+typealias NewsUiAction = NewsNewsUiAction
 typealias KotlinImagePosition = NewsImagePosition
 typealias KotlinImageSize = NewsImageSize
 typealias KotlinFolderTapBehavior = NewsFolderTapBehavior
@@ -14,26 +15,19 @@ typealias KotlinSwipeAction = NewsNewsSwipeAction
 
 // MARK: - ViewModel Wrapper
 
-/// Thin wrapper that observes Kotlin ViewModel state and exposes it to SwiftUI.
-/// Avoids duplicating state - just forwards the NewsUiState directly.
+/// The state of the shared `NewsViewModel`, and what can be done with it.
 @MainActor
-class NewsViewModelWrapper: ObservableObject {
-    /// The UI state from Kotlin ViewModel - single source of truth
-    @Published private(set) var uiState: NewsUiState
-
+class NewsViewModelWrapper: KotlinState<NewsUiState> {
     /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
-    /// changed it or is still searching since the last time News was open: see `observeState`.
-    @Published var searchQuery: String = "" {
+    /// changed it: see `take`.
+    @Published var searchQuery: String {
         didSet {
             if searchQuery != oldValue { helper.newsUpdateSearchQuery(query: searchQuery) }
         }
     }
-
-    /// Error exposed for alert binding
-    @Published var error: String?
+    @Published private var failure = FailureNotice()
 
     private let helper = KoinIOSHelperKt.koinHelper
-    private var uiStateCancellable: Cancellable?
 
     // MARK: - Computed Properties (derived from uiState)
 
@@ -44,6 +38,22 @@ class NewsViewModelWrapper: ObservableObject {
     var items: [NewsItem] { Array(uiState.items) }
     var isLoading: Bool { uiState.isLoading }
     var isRefreshing: Bool { uiState.isRefreshing }
+    var error: String? { failure.alert }
+
+    /// Why there are no feeds to show, when it is because they could not be loaded, and not because a change failed.
+    var loadFailure: UiText? {
+        uiState.error.flatMap { helper.isNewsSyncFailure(error: $0) ? $0 : nil }
+    }
+
+    /// The one of the feeds. A retry is a refresh, so with nothing to show that is a load too.
+    var phase: ListPhase {
+        listPhase(
+            hasContent: !uiState.feeds.isEmpty,
+            isLoading: isLoading || isRefreshing,
+            hasFailed: loadFailure != nil
+        )
+    }
+
     var totalUnreadCount: Int { Int(uiState.totalUnreadCount) }
     var totalStarredCount: Int { Int(uiState.totalStarredCount) }
     var selectedFeed: NewsFeed? { uiState.selectedFeed }
@@ -102,66 +112,19 @@ class NewsViewModelWrapper: ObservableObject {
     }
 
     init() {
-        // Initialize with empty state including default settings
-        let defaultSettings = NewsSettings(
-            showThumbnails: true,
-            dimReadArticles: false,
-            imagePosition: .right,
-            imageSize: .compact,
-            hideEmptyFolders: false,
-            folderTapBehavior: .entireRow,
-            markReadOnOpen: true,
-            markReadOnScroll: false,
-            openInExternalBrowser: false,
-            refreshOnOpen: true,
-            sortOption: .newestFirst,
-            swipeLeftAction: .star,
-            swipeRightAction: .markRead
-        )
-        self.uiState = NewsUiState(
-            folders: [],
-            feeds: [],
-            items: [],
-            selectedFeed: nil,
-            selectedFolder: nil,
-            selectedItem: nil,
-            isLoading: true,
-            isRefreshing: false,
-            error: nil,
-            showingSavedArticles: false,
-            searchQuery: "",
-            currentFilter: .all,
-            articlesPaneVisible: false,
-            totalUnreadCount: 0,
-            totalStarredCount: 0,
-            settings: defaultSettings,
-            stickyStarredIds: Set(),
-            searchResultCountByFeed: [:],
-            searchResultUnreadCount: 0,
-            searchResultStarredCount: 0,
-            pendingSyncCount: 0,
-            isSyncing: false,
-            initialSyncProgress: nil
-        )
-        observeState()
         // This object lives as long as the screen, and the ViewModel may have been left with the list open.
-        setArticlesPaneVisible(false)
+        helper.newsSetArticlesPaneVisible(visible: false)
+        let flow = helper.observeNewsUiState()
+        searchQuery = flow.currentValue()?.searchQuery ?? ""
+        super.init(flow)
     }
 
-    private func observeState() {
-        // Observe UI State
-        let uiStateWrapper = helper.observeNewsUiState()
-        uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-                self?.error = state.error?.localized
-                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
-                // back the echo of what was typed would eat letters.
-                if let query = uiStateWrapper.currentValue()?.searchQuery, query != self?.searchQuery {
-                    self?.searchQuery = query
-                }
-            }
-        }
+    override func take(_ new: NewsUiState) {
+        super.take(new)
+        failure.take(new.error, isLoad: loadFailure != nil, phase: phase)
+        // Compared with what the ViewModel has NOW and not with this state, which is already late: taking back the
+        // echo of what was typed would eat letters.
+        if now.searchQuery != searchQuery { searchQuery = now.searchQuery }
     }
 
     // MARK: - Actions (delegate to Kotlin helper methods)
@@ -174,12 +137,17 @@ class NewsViewModelWrapper: ObservableObject {
         }
     }
 
+    // Going somewhere is drawn at once. The state would arrive a moment later, and the new list would open with the
+    // title, the articles and the "Mark all as read" of the previous one.
+
     func selectFeed(_ feed: NewsFeed) {
         helper.newsSelectFeed(feed: feed)
+        take(now)
     }
 
     func selectFolder(_ folder: NewsFolder) {
         helper.newsSelectFolder(folder: folder)
+        take(now)
     }
 
     func selectItem(_ item: NewsItem) {
@@ -196,6 +164,7 @@ class NewsViewModelWrapper: ObservableObject {
 
     func updateFilter(_ filter: NewsFilter) {
         helper.newsUpdateFilter(filter: filter)
+        take(now)
     }
 
     /// The list of the whole account opens or closes. The ViewModel only loads "All" while it is on screen.
@@ -204,6 +173,7 @@ class NewsViewModelWrapper: ObservableObject {
     }
 
     func clearError() {
+        failure = FailureNotice()
         helper.newsClearError()
     }
 
@@ -248,28 +218,25 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsOnScreenResumed()
     }
 
-    func markAllRead() {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkAllRead(newestItemId: newestId)
+    /// What "Mark all as read" would do with the list on screen. `nil` if there is no article.
+    func markAllRequest() -> NewsMarkAllRequest? {
+        let state = uiState
+        return state.markAllRead().map { NewsMarkAllRequest(scope: scopeName(of: state), action: $0) }
     }
 
-    func markFeedRead(feedId: Int64) {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
+    func markAll(_ request: NewsMarkAllRequest) {
+        KoinHelper.shared.getNewsViewModel().onAction(action: request.action)
     }
 
-    /// Marks ONE folder as read. Not with `markAllRead()`, which cuts by id over the whole account.
-    func markFolderRead(folderId: Int64) {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)
-    }
-
-    /// Marks as read what is on the list, and nothing else. For "Starred" and a search, which have no feed or folder
-    /// and do not show the whole account either.
-    func markListedRead() {
-        let unread = items.filter { $0.unread }.map { KotlinLong(value: $0.id) }
-        guard !unread.isEmpty else { return }
-        helper.newsMarkItemsRead(itemIds: unread)
+    /// The end of "This marks every article in …".
+    private func scopeName(of state: NewsUiState) -> String {
+        switch state.markAllScope {
+        case .search, .starred: return String(localized: "this list")
+        case .feed: return "\"\(state.selectedFeed?.title ?? "")\""
+        case .folder: return "\"\(state.selectedFolder?.name ?? "")\""
+        // Swift asks for this case because the enum is Kotlin's. A scope that is not above is told as the widest one.
+        default: return String(localized: "all feeds")
+        }
     }
 
     func markItemsAsReadOnScroll(itemIds: [KotlinLong]) {
@@ -370,11 +337,6 @@ class NewsViewModelWrapper: ObservableObject {
 
     // MARK: - Computed helpers for folder/feed grouping
 
-    /// Feeds that don't belong to any folder
-    var feedsWithoutFolder: [NewsFeed] {
-        feeds.filter { $0.folderId == nil || $0.folderId?.int64Value == 0 }
-    }
-
     /// Feeds belonging to a specific folder
     func feeds(inFolder folderId: Int64) -> [NewsFeed] {
         feeds.filter { $0.folderId?.int64Value == folderId }
@@ -389,8 +351,11 @@ class NewsViewModelWrapper: ObservableObject {
     func feedTitle(forFeedId feedId: Int64) -> String? {
         feeds.first { $0.id == feedId }?.title
     }
+}
 
-    deinit {
-        uiStateCancellable?.cancel()
-    }
+/// "Mark all as read" waiting for its answer. What is asked and what will be done go together, both from when the
+/// button was tapped: it cannot be undone, and what is open can change under the dialog.
+struct NewsMarkAllRequest {
+    let scope: String
+    let action: NewsUiAction
 }

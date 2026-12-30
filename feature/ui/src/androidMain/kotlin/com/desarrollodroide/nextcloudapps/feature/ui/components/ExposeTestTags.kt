@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
@@ -16,3 +17,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
  */
 fun Modifier.exposeTestTags(): Modifier =
     this.semantics { testTagsAsResourceId = true }
+
+/** The [tag], or nothing if it is null, for the components that receive the `testTag` of a piece of theirs. */
+internal fun Modifier.optionalTestTag(tag: String?): Modifier = if (tag != null) testTag(tag) else this

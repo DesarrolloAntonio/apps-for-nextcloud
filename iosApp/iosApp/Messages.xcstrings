@@ -205,6 +205,23 @@
         }
       }
     },
+    "APP_NOT_ON_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the app isn't on your server, or it is turned off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no está en tu servidor, o está desactivada"
+          }
+        }
+      }
+    },
     "ARCHIVED_CARDS_NOT_LOADED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -286,6 +303,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "una carpeta"
+          }
+        }
+      }
+    },
+    "BIN_HAS_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bin hasn't been emptied: it has something that you put back or that has just got there"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La papelera no se ha vaciado: tiene algo que has recuperado o que acaba de llegar"
+          }
+        }
+      }
+    },
+    "BIN_NOT_EMPTIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't empty the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido vaciar la papelera"
+          }
+        }
+      }
+    },
+    "BIN_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la papelera"
           }
         }
       }
@@ -1416,6 +1484,23 @@
         }
       }
     },
+    "CATEGORY_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the category a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a la categoría"
+          }
+        }
+      }
+    },
     "CHANGES_STILL_QUEUED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1532,6 +1617,23 @@
         }
       }
     },
+    "COLLECTION_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the collection a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a la colección"
+          }
+        }
+      }
+    },
     "COLOR_NOT_VALID" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1596,6 +1698,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido resolver el conflicto"
+          }
+        }
+      }
+    },
+    "COSPEND_NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync your expenses"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido sincronizar los gastos"
           }
         }
       }
@@ -1839,6 +1958,23 @@
         }
       }
     },
+    "DELETED_ON_ANOTHER_DEVICE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was deleted on another device"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha borrado en otro dispositivo"
+          }
+        }
+      }
+    },
     "DISCARD_CANCELS_DELETION" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1920,6 +2056,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu cambio se descarta y vuelve la versión del servidor."
+          }
+        }
+      }
+    },
+    "EXPENSE_AMOUNT_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write how much it was"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe cuánto ha sido"
+          }
+        }
+      }
+    },
+    "EXPENSE_IN_BIN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movido a la papelera"
+          }
+        }
+      }
+    },
+    "EXPENSE_IS_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This expense isn't there any more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este gasto ya no está"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the expense"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el gasto"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_IN_BIN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn't in the bin any more, so it hasn't been deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está en la papelera, así que no se ha eliminado"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the expense"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el gasto"
+          }
+        }
+      }
+    },
+    "EXPENSE_OWERS_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose who it was for"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige para quién ha sido"
+          }
+        }
+      }
+    },
+    "EXPENSE_PAYER_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose who paid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige quién ha pagado"
           }
         }
       }
@@ -2448,6 +2720,23 @@
         }
       }
     },
+    "FOLDER_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the name of the folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el nombre de la carpeta"
+          }
+        }
+      }
+    },
     "FOLDER_RESTORED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2597,6 +2886,115 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El título de la carpeta no puede tener más de %1$@ caracteres"
+          }
+        }
+      }
+    },
+    "GPX_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can't be read as GPX"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no se puede leer como GPX"
+          }
+        }
+      }
+    },
+    "GPX_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the GPX file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el archivo GPX"
+          }
+        }
+      }
+    },
+    "GPX_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX file saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo GPX guardado"
+          }
+        }
+      }
+    },
+    "GPX_STOPS_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stop added from the GPX file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stops added from the GPX file"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld parada añadida del archivo GPX"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld paradas añadidas del archivo GPX"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GPX_TOO_LARGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The GPX file is too large: 2 MB at most"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo GPX es demasiado grande: 2 MB como mucho"
           }
         }
       }
@@ -3094,6 +3492,47 @@
         }
       }
     },
+    "LOGIN_LOSES_CHANGES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There is %1$lld change made as %2$@ that hasn't been uploaded yet, and signing in with this account deletes it. To keep it, cancel and sign in as before."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There are %1$lld changes made as %2$@ that haven't been uploaded yet, and signing in with this account deletes them. To keep them, cancel and sign in as before."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %1$lld cambio hecho como %2$@ que aún no se ha subido, y al entrar con esta cuenta se borra. Para conservarlo, cancela y entra como antes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %1$lld cambios hechos como %2$@ que aún no se han subido, y al entrar con esta cuenta se borran. Para conservarlos, cancela y entra como antes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "LOGIN_NEEDS_2FA" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3532,6 +3971,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin carpeta"
+          }
+        }
+      }
+    },
+    "NO_NEW_TRIP_PHOTOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no new photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay fotos nuevas"
           }
         }
       }
@@ -4080,6 +4536,159 @@
         }
       }
     },
+    "PHOTO_NOT_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add the photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo añadir la foto"
+          }
+        }
+      }
+    },
+    "PHOTO_TOO_LARGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo is larger than 25 MB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La foto ocupa más de 25 MB"
+          }
+        }
+      }
+    },
+    "PLACE_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» eliminado"
+          }
+        }
+      }
+    },
+    "PLACE_LINK_NOT_VALID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That web address isn't valid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa dirección web no es válida"
+          }
+        }
+      }
+    },
+    "PLACE_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the place a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre al lugar"
+          }
+        }
+      }
+    },
+    "PLACE_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the place"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el lugar"
+          }
+        }
+      }
+    },
+    "PLACE_NOT_FOUND_ON_THE_WEB" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was found with that name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado nada con ese nombre"
+          }
+        }
+      }
+    },
+    "PLACE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the place"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el lugar"
+          }
+        }
+      }
+    },
+    "PROJECT_NOT_ALLOWED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can't do that in this project"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes hacer eso en este proyecto"
+          }
+        }
+      }
+    },
     "PUBLIC_LINK_CREATED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4624,6 +5233,23 @@
         }
       }
     },
+    "SHOWING_SAVED_EXPENSES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. This is what's saved on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Esto es lo que hay guardado en este dispositivo."
+          }
+        }
+      }
+    },
     "SHOWING_SAVED_NOTES" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4637,6 +5263,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido sincronizar: se muestran las notas guardadas"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_TASKS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync — showing saved tasks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar: se muestran las tareas guardadas"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_TRIPBOOK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. This is what's saved on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Esto es lo que hay guardado en este dispositivo."
           }
         }
       }
@@ -4808,6 +5468,23 @@
         }
       }
     },
+    "TAG_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the tag a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a la etiqueta"
+          }
+        }
+      }
+    },
     "TAG_NOT_DELETED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4910,6 +5587,608 @@
         }
       }
     },
+    "TASKS_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld task deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tasks deleted"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tarea borrada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tareas borradas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "TASKS_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load tasks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar las tareas"
+          }
+        }
+      }
+    },
+    "TASKS_TRASH_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trash bin could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la papelera"
+          }
+        }
+      }
+    },
+    "TASKS_TRASH_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trash bin could not be loaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la papelera"
+          }
+        }
+      }
+    },
+    "TASK_ALREADY_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was too late to undo it: the task is already deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya era tarde para deshacerlo: la tarea ya está borrada"
+          }
+        }
+      }
+    },
+    "TASK_CHANGED_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" changed on the server, so it was not deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» había cambiado en el servidor, así que no se ha borrado"
+          }
+        }
+      }
+    },
+    "TASK_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarea borrada"
+          }
+        }
+      }
+    },
+    "TASK_DELETE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not let \"%1$@\" be deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no ha dejado borrar «%1$@»"
+          }
+        }
+      }
+    },
+    "TASK_DONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecha"
+          }
+        }
+      }
+    },
+    "TASK_DUPLICATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task duplicated"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarea duplicada"
+          }
+        }
+      }
+    },
+    "TASK_INSIDE_ITSELF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A task cannot go inside itself or one of its subtasks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea no puede ir dentro de sí misma ni de una de sus subtareas"
+          }
+        }
+      }
+    },
+    "TASK_LISTS_NOT_ORDERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The order of the lists could not be saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el orden de las listas"
+          }
+        }
+      }
+    },
+    "TASK_LIST_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" is not on the server any more, or it is not shared with you"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» ya no está en el servidor o han dejado de compartirla contigo"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NAME_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list needs a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista necesita un nombre"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NAME_TAKEN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is already a list with that name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay una lista con ese nombre"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to create the list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido borrar la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_SHARED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who sees the list could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar con quién se comparte la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_SHAREES_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who the list is shared with could not be loaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar con quién se comparte la lista"
+          }
+        }
+      }
+    },
+    "TASK_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The task could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la tarea"
+          }
+        }
+      }
+    },
+    "TASK_NOT_EXPORTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file could not be made"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el archivo"
+          }
+        }
+      }
+    },
+    "TASK_NOT_ON_DEVICE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task is not here any more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta tarea ya no está"
+          }
+        }
+      }
+    },
+    "TASK_NO_CALENDAR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your server does not have the Calendar app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu servidor no tiene la app Calendario"
+          }
+        }
+      }
+    },
+    "TASK_OPENED_AGAIN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not done any more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está hecha"
+          }
+        }
+      }
+    },
+    "TASK_PRIVATE_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A private task can't go into or out of a shared list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea privada no puede entrar ni salir de una lista compartida"
+          }
+        }
+      }
+    },
+    "TASK_READ_ONLY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list can only be read"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista es sólo de lectura"
+          }
+        }
+      }
+    },
+    "TASK_REPEATS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How this task repeats is not supported here. Change it on the web"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app no entiende cómo se repite esta tarea. Cámbiala en la web"
+          }
+        }
+      }
+    },
+    "TASK_REPEAT_NEEDS_DATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A task that repeats needs a date"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea que se repite necesita una fecha"
+          }
+        }
+      }
+    },
+    "TASK_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperado"
+          }
+        }
+      }
+    },
+    "TASK_STATUS_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado cambiado"
+          }
+        }
+      }
+    },
+    "TASK_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write what there is to do"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe qué hay que hacer"
+          }
+        }
+      }
+    },
+    "TEXT_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's too long: %1$@ characters at most."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es demasiado largo: %1$@ caracteres como máximo."
+          }
+        }
+      }
+    },
+    "TRANSFER_NEEDS_OWNER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the owner of the board can transfer it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el propietario del tablero puede transferirlo."
+          }
+        }
+      }
+    },
     "TRASH_EMPTIED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4985,6 +6264,224 @@
         }
       }
     },
+    "TRIPBOOK_CHANGE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el cambio"
+          }
+        }
+      }
+    },
+    "TRIPBOOK_NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync Tripbook"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar Tripbook"
+          }
+        }
+      }
+    },
+    "TRIPBOOK_ONLINE_FAILED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't do it on the server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo hacer en el servidor"
+          }
+        }
+      }
+    },
+    "TRIP_DATES_NOT_VALID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trip can't end before it starts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El viaje no puede acabar antes de empezar"
+          }
+        }
+      }
+    },
+    "TRIP_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the trip a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre al viaje"
+          }
+        }
+      }
+    },
+    "TRIP_NOT_DOWNLOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't download the whole trip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo descargar el viaje entero"
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld photo added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld photos added"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld foto añadida"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld fotos añadidas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_NOT_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add the photos to the trip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron añadir las fotos al viaje"
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Date and place updated in %1$lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Date and place updated in %1$lld photos"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fecha y lugar actualizados en %1$lld foto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fecha y lugar actualizados en %1$lld fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_UP_TO_DATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dates and places of the photos are up to date"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las fechas y los lugares de las fotos están al día"
+          }
+        }
+      }
+    },
     "UNKNOWN_ERROR" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5032,6 +6529,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se han podido buscar usuarios"
+          }
+        }
+      }
+    },
+    "WEB_SEARCH_LATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your server hasn't looked for it yet. Try again in a few minutes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu servidor aún no lo ha buscado. Prueba otra vez dentro de unos minutos"
           }
         }
       }

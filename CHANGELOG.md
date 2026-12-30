@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+- Tasks: the task lists of your Nextcloud, your own and the ones shared with you. What is for today and
+  for the next days, and what can be done already. Subtasks, notes, dates, how it repeats, reminders, priority, status,
+  progress, location, link, tags and who sees it, with search, filters by tags and ten orders, one of them by hand.
+  Tasks can be pinned, duplicated and put inside others, and several lines that are pasted are a task each. Everything
+  can be changed without a connection, and when the same thing was changed elsewhere it asks. The server needs no app
+  for it, and what other apps wrote in a task is kept.
+- Tasks: the lists are created, edited, put in order, shared, exported and deleted, and what is deleted can be recovered
+  from the trash bin.
+- Tripbook: your places with their photos, notes and collections, and your trips day by day with their map. They can be
+  written without a connection, and a trip can be kept on the device to use it without one. The map comes from
+  OpenFreeMap.
+
+### Changed
+- Deck: what is done in a board is saved on the device before anything else, and goes up later. Before, with a server that
+  did not answer, a change took up to half a minute to be seen, and was lost if the app was closed meanwhile.
+- Deck: a card that somebody else deleted comes back when a text of it had been changed here, with a connection too.
+- News: in a new device the starred articles come first, whatever their age.
+- Deck, Bookmarks, News and Notes say that the server does not have their app, or has it turned off, and where to get it.
+  Before, all there was to read was a 404.
+- The screens of all the apps share their bars, search fields, empty states and dialogs.
+
+### Fixed
+- Signing in with an email, or with the name written in another way, no longer takes your boards and folders for the ones of
+  somebody else: "Assign to me" works, and a comment is not sent twice when its answer is lost.
+- Logging out while something was being downloaded or uploaded no longer leaves part of the account on the device.
+- On Android, signing in again after the device lost the key of the saved session no longer fails now and then.
+- Deck: a board without lists opens without a connection. Before, it said that it had not been downloaded.
+- Deck: two attachments with the same number, one of Deck and one of Files, no longer take the place of each other.
+- Deck: an attachment goes to the board of its card, although another board is opened while it goes up.
+- Deck: transferring a board no longer says that the session is over.
+- News: it no longer jumps to a feed when the first download ends with the list of all the articles open.
+- News: accented letters and symbols that a page writes with a name, such as `&eacute;`, are shown as they are.
+- On iOS, a very long note no longer freezes the list of notes.
+- Signing in: the tick of a server that answers is no longer left there for another address written afterwards.
+
+## [1.1.0]
+
 ### Added
 - The code is open source under the GNU GPL v3.
 - An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
@@ -21,9 +61,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which depends on the change, as on Android.
 
 ### Fixed
+- Signing in again with another account, or with the same one written in another way, no longer deletes without asking what
+  had not been uploaded: it says how many changes there are, and it can be cancelled. That warning, and the one of logging
+  out, also count the notes that wait for you to choose a version.
+- While the server is being updated, or is off, saving something no longer waits for minutes: it is kept and goes up later.
+- On Android, what could not be uploaded in the background is tried again also when only one of the apps had failed.
+- When an update of Nextcloud leaves Deck, Notes, News or Bookmarks switched off on the server, what was waiting to go up
+  waits until the app is back. Before, part of it was taken for deleted by somebody else and thrown away.
+- Bookmarks: saving an address again after deleting it without a connection no longer loses it, and changing the address of a
+  bookmark and saving the old one again leaves two, not one.
+- Bookmarks: saving an address that was already there no longer erases its title and its description. In a new bookmark, what
+  is left blank is filled in by the server with what the page says.
+- Bookmarks: with a connection that breaks halfway, a new folder is no longer created twice, and what is deleted here no longer
+  comes back.
+- Bookmarks: renaming a folder without a connection no longer takes it back from where it was moved on the web, nor does moving
+  it take away its new name.
+- Bookmarks: what is deleted on the web no longer stays on the device when it had a change waiting here.
+- Bookmarks: a tag put again after deleting or renaming it stays.
+- Bookmarks: a tag with a slash in its name can be renamed and deleted.
+- Notes: with a connection that breaks halfway, a new note is no longer created twice, and neither is one that was deleted
+  elsewhere while it was being written here.
+- Notes: going on writing after the server did not answer is no longer a conflict with one's own text, and neither is a star
+  or a category that somebody else changes in the meantime.
+- Notes: what is written, shared or deleted while a request is on its way is no longer lost, and choosing one's own version
+  of a conflict no longer replaces a newer text that had not been shown.
+- Notes: a note that the server cannot read for a moment no longer shows the error as its text nor becomes read-only.
+- Notes: signing out while a new note is going up no longer deletes it from the server the next time.
+- Notes: the title is no longer changed while it is being written by the one that the server makes of it, without a space at
+  the end, for example.
+- News: deleting a folder also deleted its feeds on the server, with all their articles and starred ones,
+  although the app said that they were kept. Now they are taken out of the folder before deleting it.
+- News: after deleting a folder on the web, the app could not sync until the server purged it.
+- News: articles that never arrived if the first download was interrupted and one of the old ones was read
+  on the web before resuming it. The missing ones are downloaded once, the first time News is opened.
+- News: what is read or starred on the web arrives also when it happens during a sync or when the same
+  article has something waiting to be uploaded, and what is marked here during a sync is no longer undone.
+- News: a star on an old article that the server no longer has is not taken off by the next sync.
+- News: marking thousands of articles as read is uploaded in parts, so an interruption does not start over.
 - Deleting a board said that it could be restored from Deck in the browser, which has no place for it.
   Now it says that it can't be undone from the app.
 - On iOS, VoiceOver reads "Settings" on the settings buttons, instead of the name of the drawing.
+- On Android, the time and the icons of the status bar can be read on the login screen. In the dark theme its
+  background is dark too, so the title can be read as well.
 - On Android, the bar of the bookmarks selection (cancel, move, delete…) no longer hides under the status
   bar on phones with a tall one, where it could not be tapped.
 - On iOS, changes made without a connection show up straight away instead of after about ten
@@ -47,6 +126,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deck: an attachment deleted on the server disappears from the app too, and lists pending in any board
   are included in the number of pending changes.
 - Deck: a board created offline stays at the top of the list once uploaded, instead of jumping to the end.
+- Deck: a change made offline to a card that somebody moved, archived or deleted meanwhile is uploaded, without undoing
+  what they did. Before, it took the card back to its old list or stayed pending forever. If somebody deleted the card,
+  what was written in it brings it back.
+- Deck: when the connection drops in the middle of an upload, cards, copies, lists and comments no longer appear twice,
+  and labels no longer stay pending forever.
+- Deck: a card written in a list that somebody deleted is no longer lost: the list is made again with it.
+- Deck: the labels of a board created offline, and the copies of a card to a list created offline, are uploaded too.
+- Deck: what is edited, moved or deleted while the app is uploading is kept.
+- Deck: a card, a list or a board made offline is no longer made twice when the app is closed right while it goes up.
+- Deck: a card deleted while something written in it was still being saved no longer comes back.
+- Deck: a new board is no longer mistaken for one with the same name that is in the trash of the server.
 - Bookmarks: moving a bookmark to a folder that had been deleted on the web no longer deletes the bookmark for good.
   The server does that and answers that all went well; the app now checks the folder first.
 - Bookmarks: moving a bookmark out of a folder that somebody shares with you no longer deletes it, for them too.
@@ -189,5 +279,6 @@ First release, on Google Play (Android). The iOS app is in this repository but n
 - Phone and tablet layouts, Material 3 theming and dark mode.
 - Sign-in with Nextcloud Login Flow v2, app passwords or a QR code.
 
-[Unreleased]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.0.0...v1.2.0
 [1.0.0]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/releases/tag/v1.0.0

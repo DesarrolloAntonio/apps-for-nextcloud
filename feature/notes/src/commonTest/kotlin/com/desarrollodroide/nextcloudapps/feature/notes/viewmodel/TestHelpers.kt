@@ -1,10 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
@@ -13,7 +10,6 @@ import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepositor
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.model.*
-import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
@@ -99,8 +95,7 @@ class FakeNotesRepository : NotesRepository {
         category: String?
     ): Result<List<Note>> {
         getNotesCalls.add(category)
-        // Like the real one, which returns the cancellation as one more failure.
-        try { getNotesGate?.await() } catch (e: CancellationException) { return Result.failure(e) }
+        getNotesGate?.await()
         return getNotesResult
     }
 
@@ -110,8 +105,12 @@ class FakeNotesRepository : NotesRepository {
     /** If set, [getNote] answers this (the server version) instead of the cache one. */
     var getNoteResult: Result<Note>? = null
 
+    /** What happens on the device while the server is being asked for the note. */
+    var duringGetNote: () -> Unit = {}
+
     override suspend fun getNote(account: NextcloudAccount, noteId: Int): Result<Note> {
         getNoteCalls.add(noteId)
+        duringGetNote()
         return getNoteResult
             ?: Result.success(notesFlow.value.firstOrNull { it.id == noteId } ?: testNote(id = noteId))
     }
@@ -234,6 +233,7 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
     val pendingNoteIds = MutableStateFlow<Set<Int>>(emptySet())
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = pendingNoteIds
     override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }
@@ -291,6 +291,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
 
     var localDataOwner: NextcloudAccount? = null
+    override suspend fun localDataOwner(): NextcloudAccount? = localDataOwner
     override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
         localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
     override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
@@ -299,90 +300,6 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun saveCredentials(credentials: SavedCredentials) { savedCredentials = credentials }
     override suspend fun getSavedCredentials() = savedCredentials
     override suspend fun clearSavedCredentials() { savedCredentials = null }
-}
-
-// =============================================================================
-// Minimal FakeBoardRepository & FakeNewsRepository (only for SessionUseCase)
-// =============================================================================
-
-class MinimalFakeBoardRepository : BoardRepository {
-    override suspend fun clearLocalCache() {}
-    override suspend fun clearBoardsCache() {}
-    override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-
-    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): com.desarrollodroide.nextcloudapps.model.deck.Board? = null
-    override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-    override suspend fun mergeAndSaveBoards(serverBoards: List<com.desarrollodroide.nextcloudapps.model.deck.Board>) = Result.success(Unit)
-    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(false)
-    override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Board>(NotImplementedError())
-    override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest) = Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Board>(NotImplementedError())
-    override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
-    override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Board>(NotImplementedError())
-    override suspend fun hasCachedBoards() = false
-    override suspend fun getPendingCreateBoards() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>()
-    override suspend fun getPendingUpdateBoards() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>()
-    override suspend fun getPendingDeleteBoards() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>()
-    override suspend fun replacePendingBoard(oldId: Int, newBoard: com.desarrollodroide.nextcloudapps.model.deck.Board) {}
-    override suspend fun markBoardAsSynced(boardId: Int) {}
-    override suspend fun undoPendingBoardDelete(boardId: Int) {}
-    override suspend fun deletePendingBoard(boardId: Int) {}
-
-    override fun observePendingCreateBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-    override fun observePendingUpdateBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-    override fun observePendingDeleteBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User) = Result.success(Unit)
-    override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int) = Result.success(Unit)
-    override suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) = Result.success(Unit)
-    override suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String) = Result.success(Unit)
-    override suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String) = Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Label>(NotImplementedError())
-    override suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String) = Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Label>(NotImplementedError())
-    override suspend fun deleteLabel(account: NextcloudAccount, boardId: Int, labelId: Int) = Result.success(Unit)
-    override suspend fun getPendingCreateLabels() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>()
-    override suspend fun getPendingUpdateLabels() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>()
-    override suspend fun getPendingDeleteLabels() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>()
-    override suspend fun replacePendingLabel(oldId: Int, newLabel: com.desarrollodroide.nextcloudapps.model.deck.Label) {}
-    override suspend fun markLabelAsSynced(labelId: Int) {}
-    override suspend fun deletePendingLabel(labelId: Int) {}
-    override fun observePendingCreateLabels() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>())
-    override fun observePendingUpdateLabels() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>())
-    override fun observePendingDeleteLabels() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>())
-    override suspend fun getBoardActivity(boardId: Int) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Activity>())
-    override suspend fun getCardActivity(cardId: Int) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Activity>())
-}
-
-class MinimalFakeNewsRepository : NewsRepository {
-    override suspend fun clearLocalCache() {}
-
-    override suspend fun createFolder(account: NextcloudAccount, name: String) = Result.failure<NewsFolder>(NotImplementedError())
-    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long) = Result.success(Unit)
-    override suspend fun renameFolder(account: NextcloudAccount, folderId: Long, name: String) = Result.success(Unit)
-    override suspend fun markFolderRead(account: NextcloudAccount, folderId: Long, newestItemId: Long) = Result.success(Unit)
-
-    override suspend fun createFeed(account: NextcloudAccount, url: String, folderId: Long?) = Result.failure<NewsFeed>(NotImplementedError())
-    override suspend fun deleteFeed(account: NextcloudAccount, feedId: Long) = Result.success(Unit)
-    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?) = Result.success(Unit)
-    override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String) = Result.success(Unit)
-    override suspend fun markFeedRead(account: NextcloudAccount, feedId: Long, newestItemId: Long) = Result.success(Unit)
-
-    override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
-    override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
-    override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
-    override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
-
-    override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
-    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
-        Result.success(Unit)
-    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
-    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
-
-    override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
-    override fun observeFeeds(account: NextcloudAccount) = flowOf(emptyList<NewsFeed>())
-    override fun observeItems(account: NextcloudAccount, type: NewsItemType, id: Long) = flowOf(emptyList<NewsItem>())
-    override fun observeUnreadItems(account: NextcloudAccount) = flowOf(emptyList<NewsItem>())
-
-    override fun observeStarredCount(account: NextcloudAccount) = flowOf(0)
-    override suspend fun performInitialSync(account: NextcloudAccount, onProgress: ((itemsSynced: Int) -> Unit)?) = Result.success(Unit)
 }
 
 // =============================================================================

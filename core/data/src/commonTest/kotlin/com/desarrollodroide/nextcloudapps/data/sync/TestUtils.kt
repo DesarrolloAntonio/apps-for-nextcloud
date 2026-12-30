@@ -336,7 +336,7 @@ open class BaseFakeStackRepository : StackRepository {
     /** The stacks the phone already has stored; a test seeds them to exercise adoption. */
     val localStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
     override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
-        (localStacksByBoard[boardId] ?: emptyList<Stack>()).map { it.id }.toSet()
+        ((localStacksByBoard[boardId] ?: emptyList<Stack>()) + replacedStacks.map { it.second }).map { it.id }.toSet()
     override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> = Result.success(Unit)
 }
 
@@ -363,13 +363,6 @@ open class BaseFakeCardRepository : CardRepository {
         replacedCards.add(oldId to newCard)
     }
 
-    /** Like the real one: the reconciled card goes back to the UPDATE queue with those fields. */
-    override suspend fun enqueueFields(cardId: Int, fields: Set<String>) {
-        val card = replacedCards.lastOrNull { it.second.id == cardId }?.second ?: return
-        pendingUpdateCards.add(card)
-        pendingFieldsByCard[cardId] = pendingFieldsByCard[cardId].orEmpty() + fields
-    }
-    
     override suspend fun markCardAsSynced(cardId: Int) {
         syncedCardIds.add(cardId)
     }
@@ -435,7 +428,7 @@ open class BaseFakeCommentRepository : CommentRepository {
     override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
     override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 }

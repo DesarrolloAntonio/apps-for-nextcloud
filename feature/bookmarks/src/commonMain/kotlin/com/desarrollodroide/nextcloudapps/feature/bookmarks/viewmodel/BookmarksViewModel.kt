@@ -13,7 +13,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksPlace
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canManage
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.place
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
@@ -24,7 +27,6 @@ import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,7 +62,7 @@ class BookmarksViewModel(
 
     /**
      * The VISIBLE bookmarks in Room (excludes offline-deleted rows), from which [applyBookmarksFilter] derives the list
-     * in the views that come from Room. Not in the UiState because a new field there breaks the Swift initializers.
+     * in the views that come from Room. Not in the UiState because no screen draws them.
      */
     private var allBookmarks: List<Bookmark> = emptyList()
 
@@ -94,9 +96,10 @@ class BookmarksViewModel(
         viewModelScope.launch {
             screen.account = sessionUseCase.getCurrentSession()
             screen.account?.let { account ->
-                // Expose the logged-in username so the UI can tell own folders from ones shared
-                // WITH me (foreign folders get a limited action set — no Share/Move/Rename/Delete).
-                _uiState.update { it.copy(currentUserId = account.username) }
+                // So the UI can tell own folders from ones shared WITH me (foreign folders get a limited
+                // action set — no Share/Move/Rename/Delete).
+                _uiState.update { it.copy(currentUserId = account.uid) }
+                followUserId(account.id)
                 // Which foreign folders I can actually edit. It goes here and not in `loadFolders` because
                 // it doesn't depend on the tree: only the shared root is stored and its children inherit.
                 sharedFolders.load()
@@ -117,6 +120,18 @@ class BookmarksViewModel(
                 loadTags()
             } ?: run {
                 _uiState.update { it.copy(error = UiMessage.NOT_SIGNED_IN.text()) }
+            }
+        }
+    }
+
+    /** The session may learn who the user is while this is open: only what depends on it is looked at again. */
+    private fun followUserId(accountId: String) {
+        viewModelScope.launch {
+            sessionUseCase.sessionState.collect { account ->
+                if (account?.id != accountId || account.uid == _uiState.value.currentUserId) return@collect
+                screen.account = account
+                _uiState.update { it.copy(currentUserId = account.uid) }
+                sharedFolders.load()
             }
         }
     }
@@ -149,7 +164,15 @@ class BookmarksViewModel(
         observeFoldersJob?.cancel()
         observeFoldersJob = viewModelScope.launch {
             manageFoldersUseCase.observeFolders(account).collect { folders ->
-                _uiState.update { it.copy(folders = folders, writableSharedFolders = sharedFolders.writableIn(folders)) }
+                val openId = _uiState.value.selectedFolder?.id
+                _uiState.update {
+                    it.withFolders(folders).copy(writableSharedFolders = sharedFolders.writableIn(folders))
+                }
+                // The server has given its id to the open folder: what is in it is looked for with the new one.
+                if (_uiState.value.selectedFolder?.id != openId) {
+                    applyBookmarksFilter()
+                    loadFolderCards()
+                }
             }
         }
     }
@@ -253,8 +276,6 @@ class BookmarksViewModel(
             }
             // The cards are part of the view: without waiting for them, it would say "Nothing shared yet" meanwhile.
             folderCardsJob?.join()
-            // The repository returns the cancellation as one more failure: the view is no longer on screen.
-            ensureActive()
 
             result.onSuccess { bookmarks ->
                 val truncated = bookmarks.size > SERVER_FILTER_LIMIT
@@ -403,6 +424,24 @@ class BookmarksViewModel(
 
     fun navigateToRoot() = selectFilter(BookmarkFilter.ALL)
 
+    /** Goes back to where the user was. The screen survives the system killing the app and this ViewModel does not. */
+    fun restorePlace(place: BookmarksPlace) {
+        val state = _uiState.value
+        val isSomewhere = state.place != BookmarksPlace()
+        if (isSomewhere || place == BookmarksPlace()) return
+        // Without the ones that are no longer there.
+        val path = place.folderIds.mapNotNull { state.folders.find(it) }
+        openView {
+            it.copy(
+                activeFilter = if (path.isEmpty()) place.filter else BookmarkFilter.ALL,
+                selectedFolder = path.lastOrNull(),
+                folderStack = path.dropLast(1),
+                folderEntryFilter = place.filter.takeIf { path.isNotEmpty() },
+                selectedTags = place.tags
+            )
+        }
+    }
+
     /**
      * The folders that the current view shows as cards: the ones inside a folder, the shared ones or the deleted ones.
      */
@@ -418,7 +457,6 @@ class BookmarksViewModel(
                 filter == BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedFolders(account)
                 else -> return@launch
             }
-            ensureActive()
             result.onSuccess { folders ->
                 // The server returns a deleted folder twice when its parent is deleted too, and a repeated key
                 // crashes the list.

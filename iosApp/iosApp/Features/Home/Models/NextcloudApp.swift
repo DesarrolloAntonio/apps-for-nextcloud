@@ -6,6 +6,8 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
     case bookmarks
     case news
     case notes
+    case tripbook
+    case tasks
 
     var id: String { rawValue }
 
@@ -18,6 +20,8 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
         case .bookmarks: return String(localized: "Bookmarks")
         case .news: return String(localized: "News")
         case .notes: return String(localized: "Notes")
+        case .tripbook: return String(localized: "Tripbook")
+        case .tasks: return String(localized: "Tasks")
         }
     }
 
@@ -27,6 +31,8 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
         case .bookmarks: return String(localized: "Save your favorite links")
         case .news: return String(localized: "RSS feed reader")
         case .notes: return String(localized: "Markdown notes")
+        case .tripbook: return String(localized: "Places and trips")
+        case .tasks: return String(localized: "To-dos, also offline")
         }
     }
 
@@ -36,6 +42,8 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
         case .bookmarks: return "bookmark.fill"
         case .news: return "newspaper.fill"
         case .notes: return "note.text"
+        case .tripbook: return "suitcase.rolling.fill"
+        case .tasks: return "checklist"
         }
     }
 }

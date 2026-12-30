@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
@@ -76,7 +77,7 @@ class SmokeE2ETest : BaseE2ETest() {
 
         // Wait for app to load
         val appLoaded = device.wait(
-            Until.hasObject(By.pkg("com.desarrollodroide.nextcloudapps.debug")),
+            Until.hasObject(By.pkg(InstrumentationRegistry.getInstrumentation().targetContext.packageName)),
             10_000
         )
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -42,23 +41,26 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.LocalDeckSession
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.isDone
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.cardLinkOf
 import com.desarrollodroide.nextcloudapps.model.deck.displayTitleOf
-import androidx.compose.ui.tooling.preview.Preview
-import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import com.desarrollodroide.nextcloudapps.model.deck.Attachment
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Alpha of the card-colour tint painted over the card surface. Kept low so body text stays on a
@@ -79,46 +81,30 @@ private const val LINK_ICON_ID = "cardLink"
 /** Maximum title lines in the board card. See the comment where it is used. */
 private const val TITLE_MAX_LINES = 4
 
+/**
+ * A card, on the board and in the upcoming cards.
+ *
+ * @param isCompact only the title and what fits in one more line.
+ * @param showImages the images it has attached, above the title.
+ * @param menuActions null on a board that can only be read: there is no ⋮, because one that does nothing is worse.
+ */
 @Composable
 fun CardItem(
     card: Card,
-    authHeader: String,
-    serverUrl: String,
-    currentUserId: String? = null,
-    boardId: Int = 0,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     isCompact: Boolean = false,
     showImages: Boolean = true,
-    maxImageCount: Int = 3,
-    cardMenuActions: CardMenuActions? = null,
-    onClick: () -> Unit
+    menuActions: CardMenuActions? = null
 ) {
-    val imageAttachments = remember(card.attachments) {
-        AttachmentUtils.getPreviewImages(card.attachments, maxImageCount)
-    }
-    val hasImages = imageAttachments.isNotEmpty()
-
-    val isDone = !card.done.isNullOrEmpty()
-    val isArchived = card.archived
-    
-    // Check if current user is assigned to this card
-    val isCurrentUserAssigned = remember(card.assignedUsers, currentUserId) {
-        currentUserId?.let { userId ->
-            card.assignedUsers?.any { it.participant.uid == userId } == true
-        } ?: false
-    }
-
-    // Pre-calculate if we should show images to reserve space
-    val shouldShowImagePreview = showImages && hasImages && boardId != 0
-
-    // Per-card colour (Deck 1.18.0+): parsed once, drawn as a tint + a leading strip.
-    val cardColor = remember(card.color) {
-        card.color?.takeIf { it.isNotBlank() }?.let { ColorUtils.parseColorString(it) }
+    val images = remember(card.attachments, showImages) {
+        if (showImages) AttachmentUtils.getPreviewImages(card.attachments) else emptyList()
     }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
             // surfaceContainerHigh stands above the section card
             // (surfaceContainer) without using elevation, matching the
@@ -129,144 +115,89 @@ fun CardItem(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box {
-            // Gradient overlay for visual depth
-            if (!isDone && !isArchived) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.02f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                )
-            }
-
-            // Per-card colour: a light tint over the whole surface + a solid leading strip.
-            cardColor?.let { colour ->
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            color = colour.copy(alpha = CARD_COLOR_TINT_ALPHA),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                )
-
-                Box(
-                    modifier = Modifier.matchParentSize(),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(CardColorStripWidth)
-                            .background(colour)
-                    )
-                }
-            }
-
+            CardBackground(card)
             Column {
-                // Always reserve space for images if they should be shown
-                if (shouldShowImagePreview) {
-                    ImagePreviewPlaceholder(
-                        imageAttachments = imageAttachments,
-                        card = card,
-                        serverUrl = serverUrl,
-                        authHeader = authHeader
-                    )
-                }
-
-                // Card content section
-                CardContentSection(
-                    card = card,
-                    isCompact = isCompact,
-                    isDone = isDone,
-                    isArchived = isArchived,
-                    isCurrentUserAssigned = isCurrentUserAssigned,
-                    cardMenuActions = cardMenuActions
-                )
+                if (images.isNotEmpty()) CardImages(card.id, images)
+                CardBody(card, isCompact, menuActions)
             }
         }
     }
 }
 
+/** What there is behind the text: a bit of depth and, if the user has given the card a color, a tint and a strip. */
 @Composable
-private fun ImagePreviewPlaceholder(
-    imageAttachments: List<Attachment>,
-    card: Card,
-    serverUrl: String,
-    authHeader: String
-) {
-    val imageHeight = 100  // Fixed height for all image previews
-    val imagePreviewWidth = when (imageAttachments.size) {
-        1 -> 1024    // Full width for single image
-        2 -> 512    // Half width for two images
-        else -> 340 // Third width for three images
+private fun BoxScope.CardBackground(card: Card) {
+    if (!card.isDone && !card.archived) {
+        val shade = MaterialTheme.colorScheme.primary.copy(alpha = 0.02f)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    brush = Brush.verticalGradient(colors = listOf(Color.Transparent, shade)),
+                    shape = RoundedCornerShape(16.dp)
+                )
+        )
     }
 
-    // Reserve fixed height space
+    val color = remember(card.color) {
+        card.color?.takeIf { it.isNotBlank() }?.let { ColorUtils.parseColorString(it) }
+    } ?: return
     Box(
         modifier = Modifier
+            .matchParentSize()
+            .background(color = color.copy(alpha = CARD_COLOR_TINT_ALPHA), shape = RoundedCornerShape(16.dp))
+    )
+    Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.fillMaxHeight().width(CardColorStripWidth).background(color))
+    }
+}
+
+@Composable
+private fun CardImages(cardId: Int, images: List<Attachment>) {
+    val session = LocalDeckSession.current
+    // The more there are, the narrower each one is.
+    val imageWidth = when (images.size) {
+        1 -> 1024
+        2 -> 512
+        else -> 340
+    }
+
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(imageHeight.dp)
+            .height(100.dp)
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+        horizontalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            imageAttachments.forEach { attachment ->
-                val imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
-                    serverUrl = serverUrl,
-                    cardId = card.id,
-                    attachment = attachment,
-                    width = imagePreviewWidth,
+        images.forEach { image ->
+            AuthenticatedAsyncImage(
+                url = AttachmentUtils.buildAttachmentPreviewUrl(
+                    serverUrl = session.serverUrl,
+                    cardId = cardId,
+                    attachment = image,
+                    width = imageWidth,
                     height = 0 // Request width-based scaling to preserve aspect ratio (avoid server crop)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                ) {
-                    // Placeholder background while loading
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    )
-
-                    AuthImage(
-                        url = imageUrl,
-                        contentDescription = stringResource(R.string.deck_card_attachment),
-                        authToken = authHeader,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize(),
-                        showLoadingIndicator = false, // Don't show spinner, the placeholder is enough
-                        showErrorIcon = false
-                    )
-                }
-            }
+                ),
+                contentDescription = stringResource(R.string.deck_card_attachment),
+                authToken = session.authHeader,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                // The background is what is seen while it loads: no spinner is needed.
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                showLoadingIndicator = false,
+                showErrorIcon = false
+            )
         }
     }
 }
 
 @Composable
-private fun CardContentSection(
-    card: Card,
-    isCompact: Boolean,
-    isDone: Boolean,
-    isArchived: Boolean,
-    isCurrentUserAssigned: Boolean,
-    cardMenuActions: CardMenuActions?
-) {
+private fun CardBody(card: Card, isCompact: Boolean, menuActions: CardMenuActions?) {
+    val me = LocalDeckSession.current.userId
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -275,276 +206,139 @@ private fun CardContentSection(
                 vertical = if (isCompact) 10.dp else 12.dp
             )
     ) {
-                // The card's link, if it has one: in compact mode the button does not fit.
-        val cardLink = if (isCompact) null else cardLinkOf(card)
-
-        // Title row with due date icon (in compact mode), link button and menu button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top
-        ) {
-            // The 🔗 goes INSIDE the text, and it is a button. A separate icon next to the ⋯ would reserve its width
-            // for the **whole title height**. Inline it reserves nothing: it flows with the text and grows with the
-            // font.
-            //
-            // The price is the touch area: an inline gap cannot exceed the line height, so it is about 24dp instead
-            // of the recommended 48dp. Missing the tap opens the card details, which is harmless.
-            val titleText = buildAnnotatedString {
-                if (cardLink != null) {
-                    appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
-                    // Non-breaking space: with a normal one, a title of a single long word would drop whole to the
-                    // next line and leave the mark alone above.
-                    append('\u00A0')
-                }
-                append(displayTitleOf(card))
-            }
-            val linkInlineContent = if (cardLink == null) emptyMap() else mapOf(
-                LINK_ICON_ID to InlineTextContent(
-                    Placeholder(
-                        width = LINK_CHIP_SIZE,
-                        height = LINK_CHIP_SIZE,
-                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                    )
-                ) {
-                    // Tonal circle: it says "this is tappable". The web draws it flat because on
-                    // desktop the hover already says so, and on mobile there is no hover.
-                    //
-                    // `openUrl` (core/common) and not `uriHandler.openUri`: the URL comes from a
-                    // card anyone may have written, and the http/https allowlist lives there.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .clickable { openUrl(cardLink) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Link,
-                            contentDescription = stringResource(R.string.deck_open_link),
-                            modifier = Modifier.fillMaxSize(0.62f),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-            )
-
-            Text(
-                // If the title is only a URL and the server has resolved the link, the page title
-                // is shown, like the web. What the user edits is still the real title; this is
-                // only what is drawn.
-                text = titleText,
-                inlineContent = linkInlineContent,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = when {
-                    isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                // Truncated: the title of a link card becomes the page title, which can be very long and eat the
-                // whole column. The full title is in the details.
-                maxLines = if (isCompact) 1 else TITLE_MAX_LINES,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 20.sp,
-                modifier = Modifier.weight(1f)
-            )
-
-            // Due date icon (only in compact mode)
-            if (isCompact && card.duedate != null) {
-                val iconColor = if (isDone) {
-                    Color(0xFF4CAF50)
-                } else {
-                    val proximityLevel = remember(card.duedate) {
-                        DateUtils.getProximityLevel(card.duedate)
-                    }
-                    DateColors.getProximityColors(proximityLevel, 1f).second
-                }
-
-                val isToday = remember(card.duedate) {
-                    DateUtils.isToday(card.duedate)
-                }
-
-                Icon(
-                    imageVector = if (isToday) Icons.Outlined.Schedule else Icons.Outlined.Event,
-                    contentDescription = stringResource(R.string.deck_due_date),
-                    modifier = Modifier
-                        .size(20.dp)
-                        .padding(end = 6.dp),
-                    tint = iconColor
-                )
-            }
-
-            // No button when there is nothing to open (`null` on a read-only board): one that does nothing is worse
-            // than none.
-            if (cardMenuActions != null) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            CardTitle(card, isCompact, modifier = Modifier.weight(1f))
+            if (isCompact) card.duedate?.let { CompactDueDate(it, isDone = card.isDone) }
+            menuActions?.let { actions ->
                 CardOptionsMenu(
-                    isCardDone = isDone,
-                    isCardArchived = isArchived,
-                    isCurrentUserAssigned = isCurrentUserAssigned,
-                    onCardDetails = { cardMenuActions.onCardDetails(card) },
-                    onEditTitle = { cardMenuActions.onEditTitle(card) },
-                    onAssignToMe = { cardMenuActions.onAssignToMe(card) },
-                    onUnassignMyself = { cardMenuActions.onUnassignMyself(card) },
-                    onToggleMarkDone = { cardMenuActions.onToggleMarkDone(card) },
-                    onMoveCopyCard = { cardMenuActions.onMoveCopyCard(card) },
-                    onArchiveCard = { cardMenuActions.onArchiveCard(card) },
-                    onUnarchiveCard = { cardMenuActions.onUnarchiveCard(card) },
-                    onDeleteCard = { cardMenuActions.onDeleteCard(card) }
+                    card = card,
+                    isAssignedToMe = card.assignedUsers.orEmpty().any { it.participant.uid == me },
+                    actions = actions
                 )
             }
         }
 
-        // Archived badge
-        if (isArchived) {
+        if (card.archived) {
             Spacer(modifier = Modifier.height(6.dp))
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = Color(0xFFFF9800).copy(alpha = 0.15f)
-            ) {
-                Text(
-                    text = stringResource(R.string.deck_card_archived),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFFFF9800),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
+            ArchivedMark()
         }
-
-        // Indicators section — only show spacer + indicators if the card has something to display
-        val hasIndicators = isDone ||
-            !card.labels.isNullOrEmpty() ||
-            (!isDone && card.duedate != null) ||
-            (card.attachmentCount ?: 0) > 0 ||
-            card.commentsCount > 0 ||
-            !card.description.isNullOrBlank() ||
-            !card.assignedUsers.isNullOrEmpty()
-
-        if (hasIndicators) {
+        if (card.hasIndicators) {
             Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
-
-            CardIndicators(
-                card = card,
-                isDone = isDone,
-                isCompact = isCompact
-            )
+            CardIndicators(card, isCompact)
         }
     }
 }
 
-@Preview
+/**
+ * If the title is only a URL and the server has resolved the link, it is the title of the page, as on the web. What the
+ * user edits is still the real one; this is only what is drawn.
+ */
 @Composable
-fun CardItemWithMenuPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFF1F8E9)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                CardItem(
-                    card = DeckPreviewData.sampleCard,
-                    authHeader = "Basic dummy-token",
-                    serverUrl = "https://example.com",
-                    currentUserId = "testUser",
-                    boardId = 1,
-                    isCompact = false,
-                    cardMenuActions = object : CardMenuActions {
-                        override fun onCardDetails(card: Card) = Unit
-                        override fun onEditTitle(card: Card) = Unit
-                        override fun onAssignToMe(card: Card) = Unit
-                        override fun onUnassignMyself(card: Card) = Unit
-                        override fun onToggleMarkDone(card: Card) = Unit
-                        override fun onMoveCopyCard(card: Card) = Unit
-                        override fun onArchiveCard(card: Card) = Unit
-                        override fun onDeleteCard(card: Card) = Unit
-                    },
-                    onClick = {}
-                )
-            }
+private fun CardTitle(card: Card, isCompact: Boolean, modifier: Modifier = Modifier) {
+    // In compact mode the button does not fit.
+    val link = if (isCompact) null else cardLinkOf(card)
+
+    // The 🔗 goes INSIDE the text, and it is a button. A separate icon next to the ⋯ would reserve its width
+    // for the **whole title height**. Inline it reserves nothing: it flows with the text and grows with the
+    // font.
+    //
+    // The price is the touch area: an inline gap cannot exceed the line height, so it is about 24dp instead
+    // of the recommended 48dp. Missing the tap opens the card details, which is harmless.
+    val text = buildAnnotatedString {
+        if (link != null) {
+            appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
+            // Non-breaking space: with a normal one, a title of a single long word would drop whole to the
+            // next line and leave the mark alone above.
+            append('\u00A0')
         }
+        append(displayTitleOf(card))
+    }
+
+    Text(
+        text = text,
+        inlineContent = if (link == null) emptyMap() else mapOf(LINK_ICON_ID to linkButton(link)),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (card.archived) 0.6f else 1f),
+        // Truncated: the title of a link card becomes the page title, which can be very long and eat the
+        // whole column. The full title is in the details.
+        maxLines = if (isCompact) 1 else TITLE_MAX_LINES,
+        overflow = TextOverflow.Ellipsis,
+        lineHeight = 20.sp,
+        modifier = modifier
+    )
+}
+
+/**
+ * Tonal circle: it says "this is tappable". The web draws it flat because on desktop the hover already says so, and on
+ * mobile there is no hover.
+ *
+ * `openUrl` (core/common) and not `uriHandler.openUri`: the URL comes from a card anyone may have written, and the
+ * http/https allowlist lives there.
+ */
+private fun linkButton(link: String) = InlineTextContent(
+    Placeholder(
+        width = LINK_CHIP_SIZE,
+        height = LINK_CHIP_SIZE,
+        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+    )
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable { openUrl(link) },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Link,
+            contentDescription = stringResource(R.string.deck_open_link),
+            modifier = Modifier.fillMaxSize(0.62f),
+            tint = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     }
 }
 
-@Preview
+/** Only the icon, next to the title. */
 @Composable
-fun CardItemCompactPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFE3F2FD)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                CardItem(
-                    card = DeckPreviewData.sampleCard,
-                    authHeader = "Basic dummy-token",
-                    serverUrl = "https://example.com",
-                    isCompact = true,
-                    onClick = {}
-                )
-            }
-        }
+private fun CompactDueDate(duedate: String, isDone: Boolean) {
+    Icon(
+        imageVector = dueDateIcon(duedate),
+        contentDescription = stringResource(R.string.deck_due_date),
+        modifier = Modifier
+            .size(20.dp)
+            .padding(end = 6.dp),
+        tint = if (isDone) DoneColor else remember(duedate) { DateColors.getDateColors(duedate).second }
+    )
+}
+
+@Composable
+private fun ArchivedMark() {
+    val color = Color(0xFFFF9800)
+    Surface(shape = RoundedCornerShape(4.dp), color = color.copy(alpha = 0.15f)) {
+        Text(
+            text = stringResource(R.string.deck_card_archived),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = color,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
     }
 }
 
-@Preview
-@Composable
-fun CardItemNormalPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFF3E5F5)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                CardItem(
-                    card = DeckPreviewData.sampleCard,
-                    authHeader = "Basic dummy-token",
-                    serverUrl = "https://example.com",
-                    isCompact = false,
-                    onClick = {}
-                )
-            }
-        }
-    }
+private class CardStates : PreviewParameterProvider<Card> {
+    override val values = DeckPreviewData.cards.asSequence()
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun CardItemCompactSimplePreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFE8F5E8)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                CardItem(
-                    card = DeckPreviewData.sampleCardSimple,
-                    authHeader = "Basic dummy-token",
-                    serverUrl = "https://example.com",
-                    isCompact = true,
-                    onClick = {}
-                )
-            }
-        }
-    }
+private fun CardItemPreview(@PreviewParameter(CardStates::class) card: Card) {
+    AppTheme { CardItem(card, onClick = {}, modifier = Modifier.padding(16.dp), menuActions = NoCardMenuActions) }
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun CardItemNormalSimplePreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFFFF3E0)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                CardItem(
-                    card = DeckPreviewData.sampleCardSimple,
-                    authHeader = "Basic dummy-token",
-                    serverUrl = "https://example.com",
-                    isCompact = false,
-                    onClick = {}
-                )
-            }
-        }
-    }
+private fun CardItemCompactPreview(@PreviewParameter(CardStates::class) card: Card) {
+    AppTheme { CardItem(card, onClick = {}, modifier = Modifier.padding(16.dp), isCompact = true) }
 }

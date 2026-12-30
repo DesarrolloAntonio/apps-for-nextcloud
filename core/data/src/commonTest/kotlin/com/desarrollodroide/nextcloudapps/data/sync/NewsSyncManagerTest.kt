@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.FeedUnreadCount
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemMarks
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
@@ -11,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -48,7 +50,8 @@ class NewsSyncManagerTest {
             newsApi = fakeNewsApi,
             newsItemDao = fakeItemDao,
             newsFeedDao = fakeFeedDao,
-            newsFolderDao = fakeFolderDao
+            newsFolderDao = fakeFolderDao,
+            memory = NewsSyncMemory(MapSettings())
         )
     }
 
@@ -383,6 +386,7 @@ class NewsSyncManagerTest {
     @Test
     fun pullUpdates_withLastModified_pullsDelta() = runTest {
         fakeItemDao.maxLastModified = 1000L
+        fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = listOf(createTestFeedDTO(id = 1)))
         fakeNewsApi.updatedItemsResponse = NewsItemResponseDTO(
             items = listOf(
                 createTestItemDTO(id = 10, lastModified = 2000L)
@@ -720,11 +724,14 @@ class FakeNewsItemDao : NewsItemDao {
         }
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = maxLastModified
-    override suspend fun getMinItemId(accountId: String): Long? = null
-    override suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity> =
+    override suspend fun hasItems(accountId: String) = true
+    override suspend fun getPendingSyncItems(accountId: String): List<NewsItemMarks> =
         pendingSyncItems.filter {
             it.readSyncStatus != NewsReadSyncStatus.SYNCED || it.starSyncStatus != NewsStarSyncStatus.SYNCED
-        }
+        }.map { NewsItemMarks(it.id, it.unread, it.starred, it.readSyncStatus, it.starSyncStatus) }
+
+    override suspend fun getPendingAmong(itemIds: List<Long>) =
+        getPendingSyncItems("").filter { it.id in itemIds }
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(pendingSyncItems.size)
 
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)

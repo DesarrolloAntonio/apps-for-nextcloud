@@ -1,9 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
-import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
@@ -11,8 +9,6 @@ import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -32,19 +28,20 @@ class BookmarksRepositoryImplTest {
         displayName = "Test User"
     )
 
-    private lateinit var bookmarkDao: NoopBookmarkDao
+    private lateinit var bookmarkDao: FakeBookmarkDao
 
     @BeforeTest
     fun setup() {
         fakeApi = FakeBookmarksApi()
-        bookmarkDao = NoopBookmarkDao()
+        bookmarkDao = FakeBookmarkDao()
         repository = BookmarksRepositoryImpl(
             bookmarksApi = fakeApi,
             bookmarkDao = bookmarkDao,
-            bookmarkFolderDao = NoopBookmarkFolderDao(),
+            bookmarkFolderDao = FakeBookmarkFolderDao(),
             // Stateful tag DAO: getTags() returns the reconciled Room view, so it must persist.
             bookmarkTagDao = FakeBookmarkTagDao(),
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard()
         )
     }
 
@@ -126,7 +123,7 @@ class BookmarksRepositoryImplTest {
     @Test
     fun deleteBookmark_softDeletes_byDetachingFromParentFolders() = runTest {
         // A delete needs the cached row, which is always there when deleting from the list.
-        bookmarkDao.seeded = BookmarkEntity(
+        bookmarkDao.stored += BookmarkEntity(
             id = 5, url = "https://x.test", title = "x", description = "", added = 0,
             lastmodified = 0, clickcount = 0, available = true, tags = "", folders = "7",
             accountId = "testuser@https://cloud.test.com", cachedAt = 0
@@ -255,6 +252,7 @@ class FakeBookmarksApi : BookmarksApi {
     var tagsResponse = listOf<String>()
     var tagResponse = TagResponseDTO(status = "success")
     var lastDeletedTag: String? = null
+    val deletedTags = mutableListOf<String>()
     var lastRenamedFrom: String? = null
     val calledMethods = mutableListOf<String>()
 
@@ -387,6 +385,7 @@ class FakeBookmarksApi : BookmarksApi {
     override suspend fun deleteTag(tag: String): TagResponseDTO = checkFail {
         calledMethods.add("deleteTag")
         lastDeletedTag = tag
+        deletedTags += tag
         tagResponse
     }
 
@@ -466,48 +465,4 @@ class FakeBookmarksApi : BookmarksApi {
 // ==================== No-op DAO Fakes ====================
 // Tests verify API mapping; persistence side-effects are out of scope.
 
-private class NoopBookmarkDao : BookmarkDao {
-    /**
-     * The delete needs the local row to know which folders the bookmark has to be detached from: with `null` it
-     * cannot delete anything.
-     */
-    var seeded: BookmarkEntity? = null
-
-    override fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
-    override suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
-    override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? =
-        seeded?.takeIf { it.id == bookmarkId }
-
-    override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) = Unit
-    override suspend fun upsertBookmark(bookmark: BookmarkEntity) = Unit
-    override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) = Unit
-
-    override suspend fun countClick(url: String, accountId: String) = Unit
-    override suspend fun deleteAll() = Unit
-    override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
-    override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
-    override fun observePendingBookmarkIds(accountId: String) = kotlinx.coroutines.flow.flowOf(emptyList<Int>())
-    override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) = Unit
-    override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> = emptyList()
-    override suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>) = Unit
-}
-
-private class NoopBookmarkFolderDao : BookmarkFolderDao {
-
-    override suspend fun getSyncedFolderIds(accountId: String): List<Int> = emptyList()
-    override suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>) {}
-
-    override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
-    override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
-    override suspend fun getFolderById(folderId: Int, accountId: String): BookmarkFolderEntity? = null
-    override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) = Unit
-    override suspend fun upsertFolder(folder: BookmarkFolderEntity) = Unit
-    override suspend fun deleteFolder(folderId: Int, accountId: String) = Unit
-
-    override suspend fun deleteAll() = Unit
-    override suspend fun getPendingFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
-    override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
-    override suspend fun markFolderAsSynced(folderId: Int, accountId: String) = Unit
-}
-
-// (Tag DAO fake: reuse the stateful FakeBookmarkTagDao from BookmarksOfflineFirstTest — same package.)
+// (DAO fakes: the stateful ones of BookmarksOfflineFirstTest, in the same package.)

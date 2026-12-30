@@ -2,14 +2,15 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card
 
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 
-interface CardMenuActions {
-    fun onCardDetails(card: Card) = Unit
-    fun onEditTitle(card: Card) = Unit
-    fun onAssignToMe(card: Card) = Unit
-    fun onUnassignMyself(card: Card) = Unit
-    fun onToggleMarkDone(card: Card) = Unit
-    fun onMoveCopyCard(card: Card) = Unit
-    fun onArchiveCard(card: Card) = Unit
-    fun onUnarchiveCard(card: Card) = Unit
-    fun onDeleteCard(card: Card) = Unit
-}
+/** What can be done from the menu of a card. The menu draws all of them, so none can be left out. */
+data class CardMenuActions(
+    val onDetails: (Card) -> Unit,
+    val onEditTitle: (Card) -> Unit,
+    val onAssignToMe: (Card) -> Unit,
+    val onUnassignMyself: (Card) -> Unit,
+    val onToggleDone: (Card) -> Unit,
+    val onMoveOrCopy: (Card) -> Unit,
+    val onArchive: (Card) -> Unit,
+    val onUnarchive: (Card) -> Unit,
+    val onDelete: (Card) -> Unit
+)

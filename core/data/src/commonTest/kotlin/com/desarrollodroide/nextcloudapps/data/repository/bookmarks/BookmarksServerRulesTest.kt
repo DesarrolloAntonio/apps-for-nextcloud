@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -60,8 +61,9 @@ class BookmarksServerRulesTest {
         dao = FakeBookmarkDao()
         folderDao = FakeBookmarkFolderDao()
         val tagDao = FakeBookmarkTagDao()
-        repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings())
-        queue = BookmarksSyncManager(server, dao, folderDao, tagDao)
+        val guard = SignOutGuard()
+        repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings(), guard)
+        queue = BookmarksSyncManager(server, dao, folderDao, tagDao, guard)
     }
 
     /** A bookmark that is on both sides. */
@@ -88,6 +90,22 @@ class BookmarksServerRulesTest {
         repository.updateBookmark(account, id, UpdateBookmarkRequest(folders = listOf(to)))
 
     // ── Moving a bookmark ──
+
+    @Test
+    fun `whoever signs in with their email moves their bookmarks as anybody else`() = runTest {
+        // Taken for somebody else's, it would be copied and go off the device until the next download.
+        folder(1); bookmark(10, 1)
+        val signedIn = account.copy(username = "alice@example.com", userId = "alice")
+        val row = dao.stored.single().copy(accountId = "alice@example.com@https://cloud.test.com")
+        dao.stored.clear()
+        dao.stored += row
+
+        val moved = repository.updateBookmark(signedIn, 10, UpdateBookmarkRequest(folders = listOf(-1)))
+
+        assertTrue(moved.isSuccess)
+        assertEquals(listOf(-1), server.bookmarks.getValue(10).folders)
+        assertEquals(BookmarksSyncStatus.SYNCED, local(10)?.syncStatus)
+    }
 
     @Test
     fun `moving a bookmark between my folders is one request`() = runTest {
@@ -270,7 +288,7 @@ class BookmarksServerRulesTest {
         repository.updateBookmark(account, 10, UpdateBookmarkRequest(title = "first"))
 
         assertEquals("second", local(10)?.description)
-        assertEquals(BookmarksSyncStatus.PENDING_UPDATE, local(10)?.syncStatus)
+        assertEquals("first" to "second", server.bookmarks[10]?.let { it.title to it.description })
     }
 
     @Test
@@ -298,7 +316,7 @@ class BookmarksServerRulesTest {
     }
 
     @Test
-    fun `what is edited while a new bookmark goes up is uploaded next`() = runTest {
+    fun `what is edited while a new bookmark goes up is uploaded behind it`() = runTest {
         dao.stored += bookmarkEntity(temp1, accId, title = "first", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         server.whileCreating = {
             repository.updateBookmark(account, temp1, UpdateBookmarkRequest(title = "second"))
@@ -309,8 +327,7 @@ class BookmarksServerRulesTest {
         val row = dao.stored.single()
         assertTrue(row.id > 0)
         assertEquals("second", row.title)
-        assertEquals("title", row.pendingFields)
-        queue.pushPending(account)
+        assertEquals(BookmarksSyncStatus.SYNCED, row.syncStatus)
         assertEquals("second", server.bookmarks[row.id]?.title)
     }
 
@@ -321,7 +338,8 @@ class BookmarksServerRulesTest {
 
         queue.pushPending(account)
 
-        assertEquals(BookmarksSyncStatus.PENDING_DELETE, dao.stored.single().syncStatus)
+        assertTrue(dao.stored.isEmpty())
+        assertTrue(server.bookmarks.isEmpty(), "it is in the trash")
     }
 
     @Test
@@ -508,7 +526,7 @@ private class Server(base: BookmarksApi = FakeBookmarksApi()) : BookmarksApi by 
         if (targets.any { it != -1 && it !in folders }) throw HttpException(400, "Could not add bookmark")
         created++
         val item = bookmarkDTO(nextId++, url = request.url, title = request.title.orEmpty(), folders = targets)
-            .copy(userId = "alice")
+            .copy(userId = "alice", added = 2_000)
         bookmarks[item.id] = item
         return ok(item)
     }

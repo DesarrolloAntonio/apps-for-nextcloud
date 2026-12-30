@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.fieldsChangedSince
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.hasTheSameEditAs
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import kotlinx.coroutines.flow.Flow
@@ -74,17 +75,20 @@ interface BookmarkFolderDao {
      */
     @Transaction
     suspend fun replacePendingFolder(sent: BookmarkFolderEntity, server: BookmarkFolderEntity) {
-        val row = getFolderById(sent.id, sent.accountId)
+        // Without it, the session has been closed meanwhile. Nobody has deleted it.
+        val row = getFolderById(sent.id, sent.accountId) ?: return
         deleteFolder(sent.id, sent.accountId)
         upsertFolder(
             when {
                 // Deleted while it was going up.
-                row == null -> server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
-                row.hasTheSameEditAs(sent) -> server
+                row.syncStatus == BookmarksSyncStatus.PENDING_DELETE ->
+                    server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+                row.fieldsChangedSince(sent).isEmpty() -> server
                 else -> server.copy(
                     title = row.title,
                     parentFolder = row.parentFolder,
-                    syncStatus = BookmarksSyncStatus.PENDING_UPDATE
+                    syncStatus = BookmarksSyncStatus.PENDING_UPDATE,
+                    pendingFields = row.fieldsChangedSince(sent).joinToString(",")
                 )
             }
         )
@@ -104,7 +108,14 @@ interface BookmarkFolderDao {
         if (getFolderById(sent.id, sent.accountId)?.hasTheSameEditAs(sent) == true) upsertFolder(server)
     }
 
+    /** @param sentAfter null if it is certain that the server does not have it. */
+    @Query("UPDATE bookmark_folders SET sentAfter = :sentAfter WHERE id = :folderId AND accountId = :accountId")
+    suspend fun markFolderSent(folderId: Int, accountId: String, sentAfter: Int?)
+
     /** To be used through [markUploaded], which checks that there is nothing newer. */
-    @Query("UPDATE bookmark_folders SET syncStatus = 'SYNCED' WHERE id = :folderId AND accountId = :accountId")
+    @Query(
+        "UPDATE bookmark_folders SET syncStatus = 'SYNCED', pendingFields = NULL " +
+            "WHERE id = :folderId AND accountId = :accountId"
+    )
     suspend fun markFolderAsSynced(folderId: Int, accountId: String)
 }

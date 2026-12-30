@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeTags
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
@@ -10,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
@@ -65,7 +67,8 @@ class BookmarksOfflineFirstTest {
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
             bookmarkTagDao = tagDao,
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard()
         )
     }
 
@@ -288,6 +291,7 @@ class BookmarksOfflineFirstTest {
     @Test
     fun deleteBookmark_online_detachesFromEveryParentFolderThenHardDeletesLocal() = runTest {
         dao.stored.add(bookmarkEntity(id = 7, accountId = accId, folders = "1|2|3"))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO("success", item = bookmarkDTO(7, folders = listOf(1, 2, 3)))
 
         val result = repository.deleteBookmark(account, 7)
 
@@ -499,8 +503,8 @@ class BookmarksOfflineFirstTest {
         repository.renameTag(account, "a", "b")
         repository.renameTag(account, "b", "c")
 
-        // The drain must push renameTag("a", "c"), never "b" (which the server never saw).
-        assertEquals("a", tagDao.getTagByName("c", accId)!!.pendingOldName)
+        // The server knows it as "a", and also as "b" if what was lost was only the answer.
+        assertEquals(listOf("a", "b"), tagDao.getTagByName("c", accId)!!.serverNames)
     }
 
     @Test
@@ -766,9 +770,15 @@ class FakeBookmarkDao : BookmarkDao {
                 (it.syncStatus == BookmarksSyncStatus.PENDING_CREATE || it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE)
         }.map { it.id })
 
+    override suspend fun markBookmarkSent(bookmarkId: Int, accountId: String, sentAt: Long?) {
+        val i = stored.indexOfFirst { it.id == bookmarkId && it.accountId == accountId }
+        if (i >= 0) stored[i] = stored[i].copy(sentAt = sentAt)
+    }
+
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) {
         val i = stored.indexOfFirst { it.id == bookmarkId && it.accountId == accountId }
-        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED, pendingFields = null)
+        if (i < 0) return
+        stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED, pendingFields = null, serverUrl = null)
     }
 
     override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> =
@@ -826,9 +836,14 @@ class FakeBookmarkFolderDao : BookmarkFolderDao {
     override fun observePendingSyncCount(accountId: String): Flow<Int> =
         flowOf(stored.count { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED })
 
+    override suspend fun markFolderSent(folderId: Int, accountId: String, sentAfter: Int?) {
+        val i = stored.indexOfFirst { it.id == folderId && it.accountId == accountId }
+        if (i >= 0) stored[i] = stored[i].copy(sentAfter = sentAfter)
+    }
+
     override suspend fun markFolderAsSynced(folderId: Int, accountId: String) {
         val i = stored.indexOfFirst { it.id == folderId && it.accountId == accountId }
-        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED)
+        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED, pendingFields = null)
     }
 }
 

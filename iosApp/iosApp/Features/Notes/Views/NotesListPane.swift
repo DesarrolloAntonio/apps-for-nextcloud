@@ -53,38 +53,71 @@ struct NotesListPane<Header: View>: View {
 
     @ViewBuilder
     private var content: some View {
-        if viewModel.isLoading && viewModel.allNotes.isEmpty {
+        if viewModel.phase == .loading {
             VStack {
                 header()
                 Spacer()
                 AppLoadingView(message: AppStrings.loadingNotes)
                 Spacer()
             }
+        } else if viewModel.phase == .failed {
+            centered {
+                AppEmptyStateView.loadFailed(viewModel.uiState.error) { Task { await viewModel.refresh() } }
+            }
         } else if viewModel.notes.isEmpty {
-            emptyState
+            centered { emptyState }
         } else {
             list
         }
     }
 
-    /// Empty state wrapped in a scrollable ScrollView so pull-to-refresh works even
+    /// Why there is nothing to show, which is not always that there are no notes.
+    @ViewBuilder
+    private var emptyState: some View {
+        switch viewModel.uiState.emptyReason {
+        case .noSearchResults:
+            AppEmptyStateView(
+                icon: "magnifyingglass",
+                title: String(localized: "No results found"),
+                description: String(localized: "No notes match your search")
+            )
+        case .noFavorites:
+            AppEmptyStateView(
+                icon: "star",
+                title: String(localized: "No favorites yet"),
+                description: String(localized: "Mark notes as favorite to see them here")
+            )
+        case .noCategoryNotes:
+            AppEmptyStateView(
+                icon: "tag",
+                title: String(localized: "No notes in \"\(categoryName)\""),
+                description: String(localized: "Notes in this category will appear here"),
+                actionTitle: AppStrings.createNote,
+                onAction: onCreateNote
+            )
+        // Swift asks for this case because the enum is Kotlin's: `.noNotes`.
+        default:
+            AppEmptyStateView.noNotes { onCreateNote() }
+        }
+    }
+
+    /// The ones without a category have an empty name.
+    private var categoryName: String {
+        let name = viewModel.selectedCategory ?? ""
+        return name.isEmpty ? String(localized: "Uncategorized") : name
+    }
+
+    /// What goes in the place of the notes, wrapped in a scrollable ScrollView so pull-to-refresh works even
     /// when there are no notes. A plain VStack is not scrollable, so `.refreshable`
     /// never fires. GeometryReader + minHeight keeps the content vertically centered.
-    private var emptyState: some View {
-        GeometryReader { proxy in
+    private func centered(@ViewBuilder _ message: () -> some View) -> some View {
+        let message = message()
+        return GeometryReader { proxy in
             ScrollView {
                 VStack {
                     header()
                     Spacer(minLength: 0)
-                    if viewModel.searchQuery.isEmpty {
-                        AppEmptyStateView.noNotes { onCreateNote() }
-                    } else {
-                        AppEmptyStateView(
-                            icon: "magnifyingglass",
-                            title: String(localized: "No results found"),
-                            description: String(localized: "No notes match your search")
-                        )
-                    }
+                    message
                     Spacer(minLength: 0)
                 }
                 .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)

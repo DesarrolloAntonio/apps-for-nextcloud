@@ -71,112 +71,16 @@ struct UpcomingCardsView: View {
     private var cardsScroll: some View {
         ScrollView {
             LazyVStack(spacing: 26) {
-                // Overdue section
-                if !viewModel.overdueCards.isEmpty {
+                ForEach(viewModel.sections, id: \.category) { section in
                     CollapsibleSection(
-                        title: String(localized: "Overdue"),
-                        count: viewModel.overdueCards.count,
-                        color: .red,
-                        icon: "exclamationmark.circle.fill",
-                        isExpanded: viewModel.isExpanded(.overdue),
-                        onToggle: { viewModel.toggleSection(.overdue) }
+                        title: section.category.title,
+                        count: section.cards.count,
+                        color: section.category.color,
+                        icon: section.category.icon,
+                        isExpanded: viewModel.isExpanded(section.category),
+                        onToggle: { viewModel.toggleSection(section.category) }
                     ) {
-                        ForEach(Array(viewModel.overdueCards.enumerated()), id: \.element.id) { index, card in
-                            UpcomingCardRow(card: card, menu: menu(for: card),
-                                            showsTopSeparator: index > 0) {
-                                navigateToCard(card)
-                            }
-                        }
-                    }
-                }
-
-                // Today section
-                if !viewModel.todayCards.isEmpty {
-                    CollapsibleSection(
-                        title: String(localized: "Today"),
-                        count: viewModel.todayCards.count,
-                        color: .orange,
-                        icon: "sun.max.fill",
-                        isExpanded: viewModel.isExpanded(.today),
-                        onToggle: { viewModel.toggleSection(.today) }
-                    ) {
-                        ForEach(Array(viewModel.todayCards.enumerated()), id: \.element.id) { index, card in
-                            UpcomingCardRow(card: card, menu: menu(for: card),
-                                            showsTopSeparator: index > 0) {
-                                navigateToCard(card)
-                            }
-                        }
-                    }
-                }
-
-                // Tomorrow section
-                if !viewModel.tomorrowCards.isEmpty {
-                    CollapsibleSection(
-                        title: String(localized: "Tomorrow"),
-                        count: viewModel.tomorrowCards.count,
-                        color: Color(hex: "FFB300"),
-                        icon: "sunrise.fill",
-                        isExpanded: viewModel.isExpanded(.tomorrow),
-                        onToggle: { viewModel.toggleSection(.tomorrow) }
-                    ) {
-                        ForEach(Array(viewModel.tomorrowCards.enumerated()), id: \.element.id) { index, card in
-                            UpcomingCardRow(card: card, menu: menu(for: card),
-                                            showsTopSeparator: index > 0) {
-                                navigateToCard(card)
-                            }
-                        }
-                    }
-                }
-
-                // Next 7 days section
-                if !viewModel.next7DaysCards.isEmpty {
-                    CollapsibleSection(
-                        title: String(localized: "Next 7 Days"),
-                        count: viewModel.next7DaysCards.count,
-                        color: .blue,
-                        icon: "calendar",
-                        isExpanded: viewModel.isExpanded(.next7Days),
-                        onToggle: { viewModel.toggleSection(.next7Days) }
-                    ) {
-                        ForEach(Array(viewModel.next7DaysCards.enumerated()), id: \.element.id) { index, card in
-                            UpcomingCardRow(card: card, menu: menu(for: card),
-                                            showsTopSeparator: index > 0) {
-                                navigateToCard(card)
-                            }
-                        }
-                    }
-                }
-
-                // Later section
-                if !viewModel.laterCards.isEmpty {
-                    CollapsibleSection(
-                        title: String(localized: "Later"),
-                        count: viewModel.laterCards.count,
-                        color: .gray,
-                        icon: "calendar.badge.clock",
-                        isExpanded: viewModel.isExpanded(.later),
-                        onToggle: { viewModel.toggleSection(.later) }
-                    ) {
-                        ForEach(Array(viewModel.laterCards.enumerated()), id: \.element.id) { index, card in
-                            UpcomingCardRow(card: card, menu: menu(for: card),
-                                            showsTopSeparator: index > 0) {
-                                navigateToCard(card)
-                            }
-                        }
-                    }
-                }
-
-                // No due date section
-                if !viewModel.noDueDateCards.isEmpty {
-                    CollapsibleSection(
-                        title: String(localized: "No Due Date"),
-                        count: viewModel.noDueDateCards.count,
-                        color: Color(.systemGray3),
-                        icon: "calendar.badge.minus",
-                        isExpanded: viewModel.isExpanded(.noDueDate),
-                        onToggle: { viewModel.toggleSection(.noDueDate) }
-                    ) {
-                        ForEach(Array(viewModel.noDueDateCards.enumerated()), id: \.element.id) { index, card in
+                        ForEach(Array(section.cards.enumerated()), id: \.element.id) { index, card in
                             UpcomingCardRow(card: card, menu: menu(for: card),
                                             showsTopSeparator: index > 0) {
                                 navigateToCard(card)
@@ -223,7 +127,7 @@ struct UpcomingCardsView: View {
 
     /// The session user is among the card's assigned users.
     private func isAssignedToMe(_ card: Card) -> Bool {
-        let me = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        let me = KoinIOSHelperKt.koinHelper.getSessionInfo().uid
         guard !me.isEmpty, let assigned = card.assignedUsers else { return false }
         // `participant` is non-null in Kotlin, so in Swift it is NOT optional: a `?.` here does not compile.
         return assigned.contains { $0.participant.uid == me }
@@ -319,8 +223,6 @@ struct UpcomingCardRow: View {
 
     let onTap: () -> Void
 
-    private var isDone: Bool { card.done?.isEmpty == false }
-
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -330,9 +232,9 @@ struct UpcomingCardRow: View {
         } label: {
             HStack(spacing: 13) {
                 // Done indicator
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                Image(systemName: card.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
-                    .foregroundStyle(isDone ? s.ok : s.tertiary)
+                    .foregroundStyle(card.isDone ? s.ok : s.tertiary)
 
                 // Card info
                 VStack(alignment: .leading, spacing: 4) {
@@ -380,7 +282,7 @@ struct UpcomingCardRow: View {
                         Button { menu.onAssignToMe() } label: { Label("Assign to me", systemImage: "person") }
                     }
                     Button { menu.onToggleMarkDone() } label: {
-                        Label(isDone ? "Mark as undone" : "Mark as done", systemImage: "checkmark.circle")
+                        Label(card.isDone ? "Mark as undone" : "Mark as done", systemImage: "checkmark.circle")
                     }
                     Divider()
                     Button { menu.onArchive() } label: { Label("Archive card", systemImage: "archivebox") }
@@ -416,40 +318,63 @@ struct UpcomingCardRow: View {
 
     /// "20 Nov", like Android's short date; if it cannot be parsed, only the date part of the string is kept.
     private func formatDueDate(_ dateString: String) -> String {
-        guard let date = DateUtils.parseISO8601(dateString) else {
+        guard let date = ServerDates.parseISO8601(dateString) else {
             return dateString.count >= 10 ? String(dateString.prefix(10)) : dateString
         }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 }
 
-// MARK: - Category Enum
+// MARK: - How each section looks
 
-enum UpcomingCategory {
-    case overdue
-    case today
-    case tomorrow
-    case next7Days
-    case later
-    case noDueDate
+private extension DateUtils.UpcomingCategory {
+    // Swift asks for the last case because the enum is Kotlin's: `.noDueDate`.
+
+    var title: String {
+        switch self {
+        case .overdue: return String(localized: "Overdue")
+        case .today: return String(localized: "Today")
+        case .tomorrow: return String(localized: "Tomorrow")
+        case .next7Days: return String(localized: "Next 7 Days")
+        case .later: return String(localized: "Later")
+        default: return String(localized: "No Due Date")
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .overdue: return .red
+        case .today: return .orange
+        case .tomorrow: return Color(hex: "FFB300")
+        case .next7Days: return .blue
+        case .later: return .gray
+        default: return Color(.systemGray3)
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .overdue: return "exclamationmark.circle.fill"
+        case .today: return "sun.max.fill"
+        case .tomorrow: return "sunrise.fill"
+        case .next7Days: return "calendar"
+        case .later: return "calendar.badge.clock"
+        default: return "calendar.badge.minus"
+        }
+    }
 }
 
 // MARK: - ViewModel Wrapper
 
 @MainActor
-class UpcomingCardsViewModelWrapper: ObservableObject {
-    @Published private(set) var uiState: UpcomingCardsUiState
-
+class UpcomingCardsViewModelWrapper: KotlinState<UpcomingCardsUiState> {
     private let viewModel: UpcomingCardsViewModel
-    private var uiStateCancellable: Cancellable?
 
-    var overdueCards: [Card] { Array(uiState.overdueCards) }
-    var todayCards: [Card] { Array(uiState.todayCards) }
-    var tomorrowCards: [Card] { Array(uiState.tomorrowCards) }
-    var next7DaysCards: [Card] { Array(uiState.next7DaysCards) }
-    var laterCards: [Card] { Array(uiState.laterCards) }
-    var noDueDateCards: [Card] { Array(uiState.noDueDateCards) }
-    var isLoading: Bool { uiState.isLoading }
+    /// The categories that have cards, from the most urgent to the ones without a date.
+    var sections: [UpcomingSection] { Array(uiState.sections) }
+    var isLoading: Bool {
+        listPhase(hasContent: !isEmpty, isLoading: uiState.isLoading, hasFailed: false) == .loading
+    }
     /// Boards are still being fetched; the list may grow.
     var isFetchingBoards: Bool { uiState.isFetchingBoards }
     /// The notice of a ⋮ action that failed.
@@ -458,39 +383,11 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     /// Fetch the boards again (the ViewModel lives as long as the app).
     func refresh() { viewModel.refresh() }
 
-    var isEmpty: Bool {
-        overdueCards.isEmpty &&
-        todayCards.isEmpty &&
-        tomorrowCards.isEmpty &&
-        next7DaysCards.isEmpty &&
-        laterCards.isEmpty &&
-        noDueDateCards.isEmpty
-    }
+    var isEmpty: Bool { uiState.sections.isEmpty }
 
     init() {
-        self.uiState = UpcomingCardsUiState(
-            overdueCards: [],
-            todayCards: [],
-            tomorrowCards: [],
-            next7DaysCards: [],
-            laterCards: [],
-            noDueDateCards: [],
-            isLoading: true,
-            expandedSections: Set(),
-            actionError: nil,
-            isFetchingBoards: false
-        )
-        self.viewModel = KoinHelper.shared.getUpcomingCardsViewModel()
-        observeState()
-    }
-
-    private func observeState() {
-        let wrapper = KoinIOSHelperKt.koinHelper.observeUpcomingCardsUiState()
-        uiStateCancellable = wrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-            }
-        }
+        viewModel = KoinHelper.shared.getUpcomingCardsViewModel()
+        super.init(KoinIOSHelperKt.koinHelper.observeUpcomingCardsUiState())
     }
 
     // MARK: - Card menu actions
@@ -509,33 +406,8 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
 
     // Which sections are open is kept by the ViewModel, which remembers it between launches.
 
-    func isExpanded(_ category: UpcomingCategory) -> Bool {
-        switch category {
-        case .overdue: return uiState.expandedSections.contains(.overdue)
-        case .today: return uiState.expandedSections.contains(.today)
-        case .tomorrow: return uiState.expandedSections.contains(.tomorrow)
-        case .next7Days: return uiState.expandedSections.contains(.next7Days)
-        case .later: return uiState.expandedSections.contains(.later)
-        case .noDueDate: return uiState.expandedSections.contains(.noDueDate)
-        }
-    }
-
-    func toggleSection(_ category: UpcomingCategory) {
-        switch category {
-        case .overdue:
-            viewModel.toggleSection(category: .overdue)
-        case .today:
-            viewModel.toggleSection(category: .today)
-        case .tomorrow:
-            viewModel.toggleSection(category: .tomorrow)
-        case .next7Days:
-            viewModel.toggleSection(category: .next7Days)
-        case .later:
-            viewModel.toggleSection(category: .later)
-        case .noDueDate:
-            viewModel.toggleSection(category: .noDueDate)
-        }
-    }
+    func isExpanded(_ category: DateUtils.UpcomingCategory) -> Bool { uiState.expandedSections.contains(category) }
+    func toggleSection(_ category: DateUtils.UpcomingCategory) { viewModel.toggleSection(category: category) }
 
     /// Opens the board of `card` in `BoardContentViewModel`, where the card detail does all its work: without an open
     /// board its changes are dropped, and with another one they would go to that board. `false` = board not found.
@@ -543,9 +415,5 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
         guard let boardId = try? await viewModel.findBoardIdOfStack(stackId: card.stackId) else { return false }
         KoinHelper.shared.getBoardContentViewModel().loadBoard(boardId: boardId.int32Value)
         return true
-    }
-
-    deinit {
-        uiStateCancellable?.cancel()
     }
 }

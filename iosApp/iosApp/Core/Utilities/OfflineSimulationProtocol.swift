@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import ComposeApp
+import MapLibre
 
 // MARK: - Offline Blocking URLProtocol
 
@@ -127,8 +128,7 @@ enum OfflineSimulation {
         "/ocs/v2.php/cloud/user",           // User info check
         "/ocs/v1.php/cloud/capabilities",   // Server capabilities
         "/status.php",                       // Server status
-        "/index.php/login",                  // Login flow
-        "/remote.php/dav"                    // WebDAV (for session validation)
+        "/index.php/login"                   // Login flow
     ]
 
     /// Check if a URL should be allowed through even in offline mode.
@@ -146,6 +146,7 @@ enum OfflineSimulation {
         if args.contains(launchArgument) {
             isOffline = true
             configureKtorSession()
+            blockPicturesAndMaps()
             debugLog("⚠️ [OfflineSimulation] OFFLINE mode — network requests will be blocked")
         } else if args.contains(slowArgument) {
             isSlow = true
@@ -185,6 +186,14 @@ enum OfflineSimulation {
         URLSessionBridge.shared.setCustomSession(session: session, delegate: ktorDelegate)
 
         debugLog("🔧 [OfflineSimulation] Configured Ktor with custom URLSession")
+    }
+
+    /// The pictures and the maps do not go through Ktor: without this they would still come from the network.
+    private static func blockPicturesAndMaps() {
+        URLProtocol.registerClass(OfflineBlockingProtocol.self)
+        let config = URLSessionConfiguration.default
+        config.protocolClasses = [OfflineBlockingProtocol.self] + (config.protocolClasses ?? [])
+        MLNNetworkConfiguration.sharedManager.sessionConfiguration = config
     }
 
     /// Clears the custom session so Ktor uses its default.

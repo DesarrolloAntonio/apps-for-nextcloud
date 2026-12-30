@@ -1,822 +1,259 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import androidx.compose.runtime.key
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.Alignment
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.AnimatedVisibility
-import com.desarrollodroide.nextcloudapps.deck.R
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMemberAvatars
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardActionToolbar
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardActionToolbar
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardViewActions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.NoBoardViewActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.NoCardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardWorkspaceContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.MoveCopyCardDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameStackDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteStackConfirmationDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.ReorderStacksSheet
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
-import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.model.text.UiMessage
-import com.desarrollodroide.nextcloudapps.model.text.text
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
-import org.koin.compose.koinInject
+
+/** What can be done on an open board. */
+data class BoardActions(
+    /** Opening a card is the first entry of its menu. */
+    val cards: CardMenuActions,
+    val lists: StackActions,
+    val view: BoardViewActions,
+    val onOpenFilters: () -> Unit,
+    /** The changes that have not been uploaded. */
+    val onOpenPending: () -> Unit
+)
+
+/** What can be done with the lists of a board. */
+data class StackActions(
+    val onAdd: () -> Unit,
+    val onAddCard: (Stack) -> Unit,
+    val onRename: (Stack) -> Unit,
+    val onArchiveCards: (Stack) -> Unit,
+    val onDelete: (Stack) -> Unit,
+    /** All the ones on screen, in their new order. */
+    val onReorder: (List<Stack>) -> Unit,
+    val onMoveCard: (card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit,
+    /** It has come into view, and the images of its cards are needed. */
+    val onShown: (stackId: Int) -> Unit
+)
+
+/** Above it the actions fit at the top, and the floating bar is not needed. */
+private val WidePane = 840.dp
 
 /**
- * Workspace pane content for the detail pane in the adaptive layout.
- * Shows the board's stacks and cards with all workspace functionality.
+ * An open board: its lists and its cards.
  *
- * @param boardId The ID of the board to display
- * @param viewModel ViewModel for board content
- * @param onCardClick Callback when a card is clicked
- * @param onBackClick Callback when back is pressed
+ * @param searchField what is typed in it narrows the board live.
+ * @param onBackClick null with the list of boards in view.
+ * @param onBoardDetailsClick its labels and who it is shared with.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardWorkspacePaneContent(
-    boardId: Int,
-    viewModel: BoardContentViewModel,
-    onCardClick: (Int) -> Unit,
-    onBackClick: (() -> Unit)? = null,
-    /** Board details (labels and sharing tabs). `null` = not offered. */
-    onBoardDetailsClick: (() -> Unit)? = null
+    state: BoardUiState,
+    actions: BoardActions,
+    searchField: TextFieldState,
+    isRefreshing: Boolean,
+    pendingCount: Int,
+    snackbar: SnackbarHostState,
+    onBackClick: (() -> Unit)?,
+    onBoardDetailsClick: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val pendingSyncItems by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
-    val sessionUseCase: SessionUseCase = koinInject()
-    val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
-    val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
-
-    // The switches and the **ids** are saved with `rememberSaveable`, so that rotating does not close the dialog and
-    // lose what was typed. The card or the list are resolved from the state, because they are not `Parcelable`.
-    var showAddStackDialog by rememberSaveable { mutableStateOf(false) }
-    var selectedStackId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showAddCardDialog by rememberSaveable { mutableStateOf(false) }
-    var showFilterPanel by rememberSaveable { mutableStateOf(false) }
-    // In-board search, filtering live. The query goes to the ViewModel (`updateBoardSearchQuery`), so Android and iOS
-    // share the filtering.
-    val searchFieldState = key(boardId) { rememberTextFieldState() }
-    LaunchedEffect(searchFieldState) {
-        snapshotFlow { searchFieldState.text.toString() }
-            .collect { viewModel.updateBoardSearchQuery(it) }
-    }
-    // The ViewModel is shared by all boards: without this the filter carries over to the next
-    // board you open.
-    DisposableEffect(boardId) {
-        onDispose { viewModel.clearBoardSearch() }
-    }
-
-    var editingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var moveCopyCardId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var renamingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var deletingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Deleting a card asks for confirmation, the same as in "Upcoming cards".
-    var deletingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showPendingSyncSheet by rememberSaveable { mutableStateOf(false) }
-    // On a phone the magnifier in the action bar opens the search. If something is typed it stays visible no matter
-    // what, or there would be no way to clear the filter.
-    var showSearchField by rememberSaveable { mutableStateOf(false) }
-    var showReorderStacksSheet by rememberSaveable { mutableStateOf(false) }
-
-    val stackById: (Int?) -> Stack? = { id -> id?.let { wanted -> uiState.stacks.find { it.id == wanted } } }
-    val cardById: (Int?) -> Card? = { id ->
-        id?.let { wanted -> uiState.stacks.firstNotNullOfOrNull { stack -> stack.cards.find { it.id == wanted } } }
-    }
-
-    // Card menu actions implementation
-    val cardMenuActions = remember(boardId) {
-        object : CardMenuActions {
-            override fun onCardDetails(card: Card) {
-                onCardClick(card.id)
-            }
-
-            override fun onEditTitle(card: Card) {
-                editingCardId = card.id
-            }
-
-            override fun onAssignToMe(card: Card) {
-                viewModel.assignCurrentUserToCard(card.id, card.stackId)
-            }
-
-            override fun onUnassignMyself(card: Card) {
-                viewModel.unassignCurrentUserFromCard(card.id, card.stackId)
-            }
-
-            override fun onToggleMarkDone(card: Card) {
-                val isDone = !card.done.isNullOrEmpty()
-                viewModel.toggleCardDone(card.id, card.stackId, isDone)
-            }
-
-            override fun onMoveCopyCard(card: Card) {
-                moveCopyCardId = card.id
-            }
-
-            override fun onArchiveCard(card: Card) {
-                viewModel.archiveCard(card.id, card.stackId)
-            }
-
-            override fun onUnarchiveCard(card: Card) {
-                viewModel.unarchiveCard(card.id, card.stackId)
-            }
-
-            override fun onDeleteCard(card: Card) {
-                deletingCardId = card.id
-            }
-        }
-    }
-
-    // Snackbar state for error messages
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // Show error message when it changes
-    val resources = LocalResources.current
-    val retryText = stringResource(UiR.string.common_retry)
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let { error ->
-            // A board never downloaded and offline is not an empty board; say so and offer to retry.
-            if (error == UiMessage.BOARD_NOT_DOWNLOADED.text()) {
-                val result = snackbarHostState.showSnackbar(
-                    message = error.asString(resources),
-                    actionLabel = retryText,
-                    duration = SnackbarDuration.Indefinite
-                )
-                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                    viewModel.clearError()
-                    viewModel.refresh()
-                }
-                return@let
-            }
-            snackbarHostState.showSnackbar(
-                message = error.asString(resources),
-                duration = SnackbarDuration.Long
-            )
-            // Without clearing it, the same failure twice (e.g. "Show archived" offline) leaves `error` with the same
-            // value: the effect does not relaunch and the second failure says nothing.
-            viewModel.clearError()
-        }
-    }
-
-    val board = uiState.board
-
-    // From the whole board, not from what the filters let through: the ones left out could not be added.
-    val allTags = remember(uiState.allStacks) {
-        uiState.allStacks
-            .flatMap { stack -> stack.cards }
-            .flatMap { card -> card.labels ?: emptyList() }
-            .distinctBy { it.id }
-    }
-
-    val allUsers = remember(uiState.allStacks) {
-        uiState.allStacks
-            .flatMap { stack -> stack.cards }
-            .flatMap { card -> card.assignedUsers?.map { it.participant } ?: emptyList() }
-            .distinctBy { it.uid }
-    }
-
-    val backdropBlur = rememberBackdropBlurState()
+    val blur = rememberBackdropBlurState()
 
     // The board is the DETAIL pane of a list-detail scaffold, so what matters is the pane width and
     // not the window width: on a tablet with the list beside it the pane can be narrow even if
-    // the screen is huge. Above 840dp the actions fit at the top and the floating bar is not
-    // needed.
+    // the screen is huge.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val widePane = maxWidth >= 840.dp
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+        val isWide = maxWidth >= WidePane
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            snackbarHost = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    snackbar = { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                )
-            },
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { ErrorSnackbar(snackbar) },
             topBar = {
-                BackdropBlurTopBar(state = backdropBlur) {
-                // The progress bar is OVERLAID in a Box, not stacked in a Column: that way appearing and
-                // disappearing does not change the top bar height and the board does not jump 4dp on every
-                // refresh.
-                Column {
-                Box {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = board?.title ?: stringResource(R.string.deck_board),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    navigationIcon = {
-                        if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        // Who is on the board, without opening the details.
-                        BoardMemberAvatars(
-                            names = board?.users.orEmpty().map { it.displayname?.takeIf(String::isNotBlank) ?: it.uid },
-                            uids = board?.users.orEmpty().map { it.uid },
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-
-                        // Pending sync button (conditional). With both panes visible (no "back") the board list
-                        // already draws it, with the pending count of the whole account: a second one would show
-                        // here.
-                        if (pendingSyncCount > 0 && onBackClick != null) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
-                                    ) {
-                                        Text(text = pendingSyncCount.toString())
-                                    }
-                                }
-                            ) {
-                                FilledIconButton(
-                                    onClick = { showPendingSyncSheet = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CloudSync,
-                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Add stack button (first action for easy access).
-                        // Creating a column needs `manage`, `edit` is not enough: on a shared board without that
-                        // permission the server returns 403, so the button is hidden instead of offering something
-                        // that will fail.
-                        if (widePane && board?.permissions?.manage == true) {
-                            FilledIconButton(
-                                onClick = { showAddStackDialog = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = stringResource(R.string.deck_add_stack)
-                                )
-                            }
-                        }
-
-                        // Filter icon with badge (reactive via uiState)
-                        val activeFiltersCount = uiState.activeFiltersCount
-                        if (widePane) {
-                        if (onBoardDetailsClick != null) {
-                            FilledIconButton(
-                                onClick = onBoardDetailsClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(R.string.deck_board_details)
-                                )
-                            }
-                        }
-                        BadgedBox(
-                            badge = {
-                                if (activeFiltersCount > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Text(text = activeFiltersCount.toString())
-                                    }
-                                }
-                            }
-                        ) {
-                            FilledIconButton(
-                                onClick = { showFilterPanel = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = stringResource(R.string.deck_filters)
-                                )
-                            }
-                        }
-
-                        // View options menu (last)
-                        BoardDisplayOptionsMenu(
-                            showArchivedCards = uiState.showArchivedCards,
-                            isCompactMode = uiState.isCompactMode,
-                            showCardCoverImages = uiState.showCardCoverImages,
-                            onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
-                            onToggleCompactMode = { viewModel.toggleCompactMode() },
-                            onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
-                            onReorderStacks = if (board?.permissions?.manage == true) {
-                                { showReorderStacksSheet = true }
-                            } else null,
-                            onRefresh = { viewModel.refresh() }
-                        )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    )
+                BoardTopBar(
+                    state = state,
+                    actions = actions,
+                    isWide = isWide,
+                    searchField = searchField,
+                    isRefreshing = isRefreshing,
+                    pendingCount = pendingCount,
+                    blur = blur,
+                    onBackClick = onBackClick,
+                    onBoardDetailsClick = onBoardDetailsClick
                 )
-                if (isRefreshing) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(androidx.compose.ui.Alignment.BottomCenter)
-                    )
-                }
-                }
-
-                // In a wide pane the search is docked at the top, as Material asks for large screens: the full-screen
-                // expansion of `SearchBar` makes no sense here. The list pane also has its search at the top.
-                //
-                // On a phone it stays at the bottom on purpose: that is where the thumb reaches, and it is what iOS
-                // does with `.searchable` on the iPhone.
-                if (widePane) {
-                    BoardDockedSearch(
-                        state = searchFieldState,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                    )
-                }
-
-                }
-                }
             },
             bottomBar = {
-                // The `safeDrawing` below covers the gesture bar and the keyboard at once; adding
-                // `navigationBarsPadding()` + `imePadding()` sums them and with the keyboard open the bar
-                // floats.
+                // The `safeDrawing` covers the gesture bar and the keyboard at once; adding `navigationBarsPadding()` +
+                // `imePadding()` sums them and with the keyboard open the bar floats.
                 Column(
-                    modifier = Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-                    )
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 ) {
-                    // With text typed the search stays visible no matter what: otherwise there would be no way
-                    // to clear the filter.
-                    val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
-                    // In a wide pane the search does NOT go down here: it goes up to the top bar as a
-                    // `DockedSearchBar` (see above). Down here it stays only on mobile.
-                    AnimatedVisibility(
-                        visible = !widePane && searchOpen,
-                        // It enters growing from the bottom and leaves the way it came, so it reads as coming out of
-                        // the action bar itself and not as a bar appearing out of nowhere on top.
-                        enter = expandVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            expandFrom = Alignment.Bottom
-                        ) + fadeIn(),
-                        exit = shrinkVertically(
-                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                            shrinkTowards = Alignment.Bottom
-                        ) + fadeOut(),
-                    ) {
-                        BoardSearchInputBar(
-                            state = searchFieldState,
-                            onClose = { showSearchField = false }
-                        )
-                    }
-                    if (!widePane) {
-                        BoardActionToolbar(
-                            onSearchClick = { showSearchField = true },
-                            onFilterClick = { showFilterPanel = true },
-                            activeFiltersCount = uiState.activeFiltersCount,
-                            onAddClick = if (board?.permissions?.manage == true) {
-                                { showAddStackDialog = true }
-                            } else null,
-                            onDetailsClick = onBoardDetailsClick,
-                            overflow = {
-                                BoardDisplayOptionsMenu(
-                                    showArchivedCards = uiState.showArchivedCards,
-                                    isCompactMode = uiState.isCompactMode,
-                                    showCardCoverImages = uiState.showCardCoverImages,
-                                    onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
-                                    onToggleCompactMode = { viewModel.toggleCompactMode() },
-                                    onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
-                                    onReorderStacks = if (board?.permissions?.manage == true) {
-                                { showReorderStacksSheet = true }
-                            } else null,
-                                    onRefresh = { viewModel.refresh() },
-                                    plain = true
-                                )
-                            }
-                        )
-                    }
+                    // In a wide pane all of it is in the top bar. The room of the keyboard is still needed.
+                    if (!isWide) BoardBottomBar(state, actions, searchField, onBoardDetailsClick)
                 }
             }
-        ) { paddingValues ->
-            val topInset = paddingValues.calculateTopPadding()
+        ) { insets ->
+            val top = insets.calculateTopPadding()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    // No top padding here on purpose: the inset is applied
-                    // INSIDE `BoardWorkspaceContent` (via its `topPadding`
-                    // param) so the Haze source still extends behind the
-                    // top bar to give it real content to blur.
-                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    // No bottom margin ON PURPOSE: the action bar FLOATS and the cards have to pass under it. The
-                    // room for the last card to scroll above it goes as the `contentPadding` of each column
-                    // (`bottomPadding`), not as a container margin.
-                    .backdropBlurSource(backdropBlur)
+                    // No top padding here on purpose: the inset is applied INSIDE `BoardWorkspaceContent` so the Haze
+                    // source still extends behind the top bar to give it real content to blur.
+                    //
+                    // No bottom margin either: the action bar FLOATS and the cards have to pass under it.
+                    .padding(top = if (blur.isSupported) 0.dp else top)
+                    .backdropBlurSource(blur)
             ) {
                 BoardWorkspaceContent(
-                    board = board,
-                    topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
-                    bottomPadding = paddingValues.calculateBottomPadding(),
-                    stacks = uiState.stacks,
-                    authHeader = authHeader,
-                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
-                    currentUserId = sessionInfo?.username.orEmpty(),
-                    isLoading = uiState.isLoading,
-                    initialLoadComplete = uiState.initialLoadComplete,
-                    isCompactMode = uiState.isCompactMode,
-                    showCardCoverImages = uiState.showCardCoverImages,
-                    stacksReady = uiState.stacksReady,
-                    searchQuery = uiState.boardSearchQuery,
-                    columnWidth = 320,
-                    onCardClick = { card ->
-                        onCardClick(card.id)
-                    },
-                    onAddCard = { stack ->
-                        selectedStackId = stack.id
-                        showAddCardDialog = true
-                    },
-                    onAddStack = {
-                        showAddStackDialog = true
-                    },
-                    onCardMoved = { card, fromStackId, toStackId, newIndex ->
-                        viewModel.moveCard(card, fromStackId, toStackId, newIndex)
-                    },
-                    onStacksReordered = { reorderedStacks ->
-                        viewModel.reorderStacks(reorderedStacks)
-                    },
-                    onRenameStack = { stack ->
-                        renamingStackId = stack.id
-                    },
-                    onArchiveAllCards = { stack ->
-                        viewModel.archiveAllCardsInStack(stack.id)
-                    },
-                    onDeleteStack = { stack ->
-                        deletingStackId = stack.id
-                    },
-                    cardMenuActions = cardMenuActions,
-                    onLoadStackImages = { stackId ->
-                        viewModel.loadImagesForStack(stackId)
-                    }
+                    state = state,
+                    actions = actions,
+                    topPadding = if (blur.isSupported) top else 0.dp,
+                    bottomPadding = insets.calculateBottomPadding()
                 )
-
                 // In a wide pane the search field is always present: the pane would give it the initial focus and the
                 // keyboard would pop up on entering the board. This 1 dp sink takes the focus first.
                 FocusSink()
-
-                // Filter panel bottom sheet
-                FilterPanel(
-                    isVisible = showFilterPanel,
-                    availableTags = allTags,
-                    availableUsers = allUsers,
-                    selectedTags = uiState.filterByTags,
-                    selectedUsers = uiState.filterByUsers,
-                    statusFilter = uiState.filterByStatus,
-                    dueDateFilter = uiState.filterByDueDate,
-                    onToggleTag = { viewModel.toggleTagFilter(it) },
-                    onToggleUser = { viewModel.toggleUserFilter(it) },
-                    onStatusFilterChange = { viewModel.setStatusFilter(it) },
-                    onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
-                    onClearFilters = {
-                        viewModel.clearAllFilters()
-                        searchFieldState.clearText()
-                    },
-                    onDismiss = { showFilterPanel = false }
-                )
-
-                // Pending sync sheet
-                if (showPendingSyncSheet) {
-                    PendingSyncSheet(
-                        isVisible = showPendingSyncSheet,
-                        pendingItems = pendingSyncItems,
-                        onDismiss = { showPendingSyncSheet = false },
-                        onSyncAll = {
-                            viewModel.syncAll()
-                            showPendingSyncSheet = false
-                        },
-                        onDiscardItem = { viewModel.discardPendingOperation(it) }
-                    )
-                }
             }
         }
     }
-
-    // Sheets
-    ReorderStacksSheet(
-        isVisible = showReorderStacksSheet,
-        // The whole board, not just what the search lets you see.
-        stacks = uiState.allStacks,
-        onDismiss = { showReorderStacksSheet = false },
-        onReorderStacks = { reorderedStacks ->
-            viewModel.reorderStacks(reorderedStacks)
-        }
-    )
-
-    // Dialogs
-    if (showAddStackDialog && board != null) {
-        AddStackDialog(
-            onDismiss = { showAddStackDialog = false },
-            onAdd = { title ->
-                viewModel.createStack(title)
-                showAddStackDialog = false
-            }
-        )
-    }
-
-    stackById(selectedStackId)?.takeIf { showAddCardDialog }?.let { stack ->
-        AddCardDialog(
-            stackTitle = stack.title,
-            onDismiss = {
-                showAddCardDialog = false
-                selectedStackId = null
-            },
-            onAdd = { title, description ->
-                viewModel.createCard(stack.id, title, description)
-                showAddCardDialog = false
-                selectedStackId = null
-            }
-        )
-    }
-
-    cardById(editingCardId)?.let { card ->
-        EditCardTitleDialog(
-            currentTitle = card.title,
-            onDismiss = {
-                editingCardId = null
-            },
-            onConfirm = { newTitle ->
-                viewModel.updateCardTitle(card, newTitle)
-                editingCardId = null
-            }
-        )
-    }
-
-    // Move/Copy card dialog
-    cardById(moveCopyCardId)?.let { card ->
-        val availableBoards by viewModel.getAvailableBoards()
-            .collectAsStateWithLifecycle(initialValue = emptyList())
-
-        MoveCopyCardDialog(
-            currentBoardId = boardId,
-            availableBoards = availableBoards,
-            onDismiss = {
-                moveCopyCardId = null
-            },
-            onMoveCard = { targetBoardId, targetStackId ->
-                viewModel.moveCardToBoard(
-                    card = card,
-                    sourceStackId = card.stackId,
-                    targetBoardId = targetBoardId,
-                    targetStackId = targetStackId
-                )
-                moveCopyCardId = null
-            },
-            onCopyCard = { targetBoardId, targetStackId ->
-                viewModel.copyCardToBoard(
-                    card = card,
-                    targetBoardId = targetBoardId,
-                    targetStackId = targetStackId
-                )
-                moveCopyCardId = null
-            },
-            onLoadBoardStacks = { selectedBoardId ->
-                viewModel.getStacksForBoard(selectedBoardId)
-            }
-        )
-    }
-
-    // Rename stack dialog
-    stackById(renamingStackId)?.let { stack ->
-        RenameStackDialog(
-            currentTitle = stack.title,
-            onDismiss = {
-                renamingStackId = null
-            },
-            onConfirm = { newTitle ->
-                viewModel.renameStack(stack.id, newTitle)
-                renamingStackId = null
-            }
-        )
-    }
-
-    // Delete stack confirmation dialog
-    stackById(deletingStackId)?.let { stack ->
-        DeleteStackConfirmationDialog(
-            stackTitle = stack.title,
-            onDismiss = {
-                deletingStackId = null
-            },
-            onConfirm = {
-                viewModel.deleteStack(stack.id)
-                deletingStackId = null
-            }
-        )
-    }
-
-    // Delete card confirmation dialog, same text as in "Upcoming cards".
-    cardById(deletingCardId)?.let { card ->
-        AlertDialog(
-            onDismissRequest = { deletingCardId = null },
-            title = { Text(stringResource(R.string.deck_delete_card)) },
-            text = { Text(stringResource(R.string.deck_delete_this_cant_be_undone, card.title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteCard(card.id, card.stackId)
-                        deletingCardId = null
-                    }
-                ) {
-                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingCardId = null }) { Text(stringResource(UiR.string.common_cancel)) }
-            }
-        )
-    }
-}
 }
 
-/** The search bar of a wide pane, docked at the top and always visible. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoardDockedSearch(
-    state: TextFieldState,
-    modifier: Modifier = Modifier
+private fun ErrorSnackbar(state: SnackbarHostState) {
+    SnackbarHost(state) { data ->
+        Snackbar(
+            snackbarData = data,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+}
+
+/** The floating bar with the actions of the board and, over it, the search when it is open. */
+@Composable
+private fun BoardBottomBar(
+    state: BoardUiState,
+    actions: BoardActions,
+    searchField: TextFieldState,
+    onBoardDetailsClick: () -> Unit
 ) {
-    // `expanded` fixed to false and empty content: the search filters the board LIVE, it does not
-    // open a list of suggestions. What we want from the component is its docked shape and its
-    // contained width, not the results panel.
-    DockedSearchBar(
-        inputField = {
-            SearchBarDefaults.InputField(
-                state = state,
-                onSearch = {},
-                expanded = false,
-                onExpandedChange = {},
-                placeholder = { Text(stringResource(R.string.deck_search_cards_and_lists)) },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (state.text.isNotEmpty()) {
-                        IconButton(
-                            onClick = { state.clearText() },
-                            modifier = Modifier.testTag("board_search_close")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(UiR.string.common_clear_search)
-                            )
-                        }
-                    }
-                }
-            )
-        },
-        expanded = false,
-        onExpandedChange = {},
-        modifier = modifier,
-        content = {}
+    var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+
+    BoardSearchInputBar(
+        state = searchField,
+        // With something typed it stays visible no matter what: otherwise there would be no way to clear the filter.
+        isVisible = isSearchOpen || searchField.text.isNotEmpty(),
+        onClose = { isSearchOpen = false }
+    )
+    BoardActionToolbar(
+        onSearchClick = { isSearchOpen = true },
+        onFilterClick = actions.onOpenFilters,
+        activeFiltersCount = state.activeFiltersCount,
+        onAddClick = actions.lists.onAdd.takeIf { state.board?.permissions?.manage == true },
+        onDetailsClick = onBoardDetailsClick,
+        overflow = { BoardDisplayOptionsMenu(state, actions.view, isPlain = true) }
     )
 }
 
-/**
- * The search bar of a phone, at the bottom, where the thumb reaches.
- *
- * It uses the Material 3 search field (`SearchBarDefaults.InputField`) and not the whole `SearchBar` on purpose:
- * `SearchBar` expands into a suggestions surface that would cover exactly what we want to see here, the board
- * narrowing as you type. That is why `expanded = false` and `onExpandedChange` is empty.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** For the previews of the board and of its pieces. */
+internal val NoBoardActions = BoardActions(
+    cards = NoCardMenuActions,
+    lists = StackActions(
+        onAdd = {},
+        onAddCard = {},
+        onRename = {},
+        onArchiveCards = {},
+        onDelete = {},
+        onReorder = {},
+        onMoveCard = { _, _, _, _ -> },
+        onShown = {}
+    ),
+    view = NoBoardViewActions,
+    onOpenFilters = {},
+    onOpenPending = {}
+)
+
+private val filled = BoardUiState(
+    board = DeckPreviewData.sampleBoard,
+    stacks = DeckPreviewData.stacks,
+    allStacks = DeckPreviewData.stacks,
+    isLoading = false,
+    initialLoadComplete = true,
+    stacksReady = true
+)
+
 @Composable
-private fun BoardSearchInputBar(
-    state: TextFieldState,
-    modifier: Modifier = Modifier,
-    onClose: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        // The M3 `InputField` comes with a TRANSPARENT container because, inside a `SearchBar`, the surface is
-        // supplied by the parent. On its own it looks flat against the background, so it gets the wrapper the
-        // `SearchBar` would give it: its shape and its container color.
-        Surface(
-            shape = SearchBarDefaults.inputFieldShape,
-            color = SearchBarDefaults.colors().containerColor,
-            tonalElevation = SearchBarDefaults.TonalElevation,
-            shadowElevation = SearchBarDefaults.ShadowElevation,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-        SearchBarDefaults.InputField(
+private fun PanePreview(state: BoardUiState, isRefreshing: Boolean = false, search: String = "") {
+    AppTheme {
+        BoardWorkspacePaneContent(
             state = state,
-            onSearch = {},
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.deck_search_cards_and_lists)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null
-                )
-            },
-            trailingIcon = {
-                IconButton(
-                    onClick = {
-                        state.clearText()
-                        onClose()
-                    },
-                    modifier = Modifier.testTag("board_search_close")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.deck_close_search)
-                    )
-                }
-            }
+            actions = NoBoardActions,
+            searchField = rememberTextFieldState(search),
+            isRefreshing = isRefreshing,
+            pendingCount = 2,
+            snackbar = remember { SnackbarHostState() },
+            onBackClick = {},
+            onBoardDetailsClick = {}
         )
-        }
     }
 }
+
+@ThemePreviews
+@Composable
+private fun BoardFilledPreview() = PanePreview(filled.copy(activeFiltersCount = 1))
+
+@Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp")
+@Composable
+private fun BoardOnTabletPreview() = PanePreview(filled, isRefreshing = true)
+
+@ThemePreviews
+@Composable
+private fun BoardCompactPreview() = PanePreview(filled.copy(isCompactMode = true))
+
+@ThemePreviews
+@Composable
+private fun BoardWithoutMatchesPreview() =
+    PanePreview(filled.copy(stacks = emptyList(), boardSearchQuery = "invoice"), search = "invoice")
+
+@ThemePreviews
+@Composable
+private fun BoardEmptyPreview() = PanePreview(filled.copy(stacks = emptyList(), allStacks = emptyList()))
+
+@ThemePreviews
+@Composable
+private fun BoardNotFoundPreview() = PanePreview(BoardUiState(isLoading = false, initialLoadComplete = true))
+
+@ThemePreviews
+@Composable
+private fun BoardLoadingPreview() = PanePreview(BoardUiState(board = DeckPreviewData.sampleBoard))

@@ -85,6 +85,8 @@ struct MistIconTile: View {
             .background {
                 RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).fill(pair.bg)
             }
+            // It always goes with its text, and a tick alone is read as "selected".
+            .accessibilityHidden(true)
     }
 }
 
@@ -307,16 +309,21 @@ struct MistChip: View {
     @Environment(\.colorScheme) private var colorScheme
     let text: String
     var accent: MistAccent = .lilac
+    var systemImage: String?
 
-    init(_ text: String, accent: MistAccent = .lilac) {
+    init(_ text: String, accent: MistAccent = .lilac, systemImage: String? = nil) {
         self.text = text
         self.accent = accent
+        self.systemImage = systemImage
     }
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
         let pair = s.accent(accent)
-        Text(text)
+        HStack(spacing: 5) {
+            if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+            Text(text)
+        }
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(pair.fg)
             .padding(.horizontal, 11)
@@ -455,6 +462,8 @@ struct MistGlyphRow<Trailing: View>: View {
 
     let title: String
     var systemImage: String
+    /// In the place of the glyph, a small round picture.
+    var picture: AnyView?
     var glyphColor: Color?
     var glyphSize: CGFloat = 19
     var isSelected: Bool = false
@@ -468,6 +477,7 @@ struct MistGlyphRow<Trailing: View>: View {
 
     init(title: String,
          systemImage: String,
+         picture: AnyView? = nil,
          glyphColor: Color? = nil,
          glyphSize: CGFloat = 19,
          isSelected: Bool = false,
@@ -478,6 +488,7 @@ struct MistGlyphRow<Trailing: View>: View {
          @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.systemImage = systemImage
+        self.picture = picture
         self.glyphColor = glyphColor
         self.glyphSize = glyphSize
         self.isSelected = isSelected
@@ -500,11 +511,22 @@ struct MistGlyphRow<Trailing: View>: View {
         let s = MistScheme.current(colorScheme)
         let selected = selectionColor ?? accent
         return HStack(spacing: 13) {
-            Image(systemName: systemImage)
-                .font(.system(size: glyphSize))
-                .foregroundStyle(isSelected ? selected.mistInk(dark: s.isDark)
-                                            : (glyphColor ?? s.secondary))
-                .frame(width: 24)
+            Group {
+                if let picture {
+                    picture
+                        .frame(width: 32, height: 32)
+                        .clipShape(Circle())
+                        .padding(.horizontal, -4)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.system(size: glyphSize))
+                        .foregroundStyle(isSelected ? selected.mistInk(dark: s.isDark)
+                                                    : (glyphColor ?? s.secondary))
+                }
+            }
+            .frame(width: 24)
+            // The title says it. Some glyphs also say something of their own: a tick, that the row is selected.
+            .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 17))
                 .foregroundStyle(isSelected ? selected.mistInk(dark: s.isDark) : s.label)
@@ -533,6 +555,7 @@ struct MistGlyphRow<Trailing: View>: View {
 extension MistGlyphRow where Trailing == EmptyView {
     init(title: String,
          systemImage: String,
+         picture: AnyView? = nil,
          glyphColor: Color? = nil,
          glyphSize: CGFloat = 19,
          isSelected: Bool = false,
@@ -540,7 +563,7 @@ extension MistGlyphRow where Trailing == EmptyView {
          showsTopSeparator: Bool = true,
          leadingInset: CGFloat = 0,
          action: (() -> Void)? = nil) {
-        self.init(title: title, systemImage: systemImage, glyphColor: glyphColor,
+        self.init(title: title, systemImage: systemImage, picture: picture, glyphColor: glyphColor,
                   glyphSize: glyphSize, isSelected: isSelected, selectionColor: selectionColor,
                   showsTopSeparator: showsTopSeparator, leadingInset: leadingInset,
                   action: action) { EmptyView() }
@@ -657,6 +680,8 @@ struct MistSegmented<Item: Hashable>: View {
     /// Optional counter next to the title (files, comments).
     var badge: (Item) -> Int = { _ in 0 }
     var tint: Color?
+    /// Identifiers for XCUITest.
+    var identifier: (Item) -> String = { _ in "" }
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
@@ -695,6 +720,8 @@ struct MistSegmented<Item: Hashable>: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier(identifier(item))
+                        .accessibilityAddTraits(item == selection ? .isSelected : [])
                     }
                 }
             }
@@ -754,5 +781,64 @@ struct MistAddPill: View {
         .background(Capsule().fill(s.fieldBg))
         .overlay { Capsule().strokeBorder(s.cardRim, lineWidth: 0.5) }
         .contentShape(Capsule())
+    }
+}
+
+extension View {
+    /// A `List` of the system over the background of the app.
+    func mistList() -> some View {
+        scrollContentBackground(.hidden).background { MistBackground() }
+    }
+}
+
+/// Behind what stays under the bar while the content goes by. It goes up under the bar too.
+struct MistBarBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay { MistScheme.current(colorScheme).canvas.opacity(0.72) }
+    }
+}
+
+// MARK: - Over a map or a photo
+
+/// A circle that nothing shows through. In dark the tonal colours are see-through: the canvas goes under them.
+struct MistSolidCircle: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle().fill(MistScheme.current(colorScheme).solidSurface)
+            Circle().fill(color)
+        }
+    }
+}
+
+/// A short mark on a photo: "Visited", "Planned", "Shared".
+struct MistPhotoBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let text: String
+    let systemImage: String
+    /// Of the icon. `nil` = the one of the text.
+    var accent: MistAccent? = nil
+
+    var body: some View {
+        let s = MistScheme.current(colorScheme)
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+                .foregroundStyle(accent.map { s.accent($0).fg } ?? s.label)
+                // The system reads a tick as "selected".
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(s.label)
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .padding(.leading, 7)
+        .padding(.trailing, 9)
+        .frame(minHeight: 26)
+        .background { Capsule().fill(s.solidSurface.opacity(0.88)) }
     }
 }

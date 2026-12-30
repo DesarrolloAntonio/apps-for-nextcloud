@@ -57,7 +57,11 @@ enum AppStrings {
     static let noCardsWithDueDates = String(localized: "You don't have any cards with due dates.\nAdd due dates to your cards to see them here.")
     static let createFirstNote = String(localized: "Tap the pencil button to create your first note.")
 
+    // MARK: Failed Loads
+    static let couldNotLoad = String(localized: "Couldn't load")
+
     // MARK: Button Labels
+    static let retry = String(localized: "Retry")
     static let createBoard = String(localized: "Create Board")
     static let addBookmark = String(localized: "Add Bookmark")
     static let addFeed = String(localized: "Add Feed")

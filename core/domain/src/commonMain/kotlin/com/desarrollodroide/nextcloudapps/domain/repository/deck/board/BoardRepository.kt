@@ -56,6 +56,20 @@ interface BoardRepository {
     /** What was edited in one of [getPendingUpdateBoards]: `title`, `color`, `archived`. Empty = not known, so all. */
     suspend fun getPendingUpdateFields(boardId: Int): Set<String> = emptySet()
     suspend fun getPendingDeleteBoards(): List<Board>
+
+    /** The ones on the device, with the ones created offline. */
+    suspend fun getLocalBoardIds(): Set<Int> = emptySet()
+
+    /** What has just been done to a board and the queue cannot go up at once: the same one would be sent twice. */
+    suspend fun oneUploadAtATime(block: suspend () -> Unit) = block()
+
+    /**
+     * The change of a board is on the server. [sent] is the board as it was then, [fields] what was waiting in it
+     * (empty = not known, so all), and [saved] the board as it is there: what has been changed in between is still
+     * waiting.
+     */
+    suspend fun boardUploaded(sent: Board, saved: Board, fields: Set<String>) = replacePendingBoard(sent.id, saved)
+
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
 
@@ -96,6 +110,21 @@ interface BoardRepository {
     suspend fun getPendingCreateLabels(): List<Label>
     suspend fun getPendingUpdateLabels(): List<Label>
     suspend fun getPendingDeleteLabels(): List<Label>
+
+    /** What has just been done to a label and the queue cannot go up at once: the same one would be sent twice. */
+    suspend fun oneLabelAtATime(block: suspend () -> Unit) = block()
+
+    /**
+     * The server has the label as [saved]. [sent] is how it was here then: what has been done to it since then is still
+     * waiting.
+     */
+    suspend fun labelUploaded(sent: Label, saved: Label) = replacePendingLabel(sent.id, saved)
+
+    /**
+     * The server does not accept what was waiting in the label, [sent]. Unless it has changed, it is as [server] has
+     * it.
+     */
+    suspend fun takeLabelOfServer(sent: Label, server: Label) = replacePendingLabel(sent.id, server)
     suspend fun replacePendingLabel(oldId: Int, newLabel: Label)
     suspend fun markLabelAsSynced(labelId: Int)
     suspend fun deletePendingLabel(labelId: Int)

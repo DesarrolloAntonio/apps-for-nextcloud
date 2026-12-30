@@ -103,6 +103,9 @@ interface AuthRepository {
      */
     suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount): Boolean
 
+    /** Whose the data on the device is, or `null` if it is not known. It comes without its password. */
+    suspend fun localDataOwner(): NextcloudAccount?
+
     /** `null` when there is nobody's data left. */
     suspend fun setLocalDataOwner(account: NextcloudAccount?)
 

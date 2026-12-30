@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.data.database.dao
 
-import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import androidx.room.Dao
 import androidx.room.Query
@@ -8,6 +7,10 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NoteFields
+import com.desarrollodroide.nextcloudapps.data.repository.notes.asNewNote
+import com.desarrollodroide.nextcloudapps.data.repository.notes.mayBeOnServer
+import com.desarrollodroide.nextcloudapps.data.repository.notes.startingFrom
+import com.desarrollodroide.nextcloudapps.data.repository.notes.wentOutAs
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -35,6 +38,24 @@ interface NoteDao {
     @Upsert
     suspend fun upsertNote(note: NoteEntity)
 
+    /**
+     * Changes the row as it is at this moment, or deletes it if [change] gives nothing. Read before and written after,
+     * the row of a new note that has just got its id would be there again with the temporary one.
+     *
+     * @return the row before and after, or `null` if there is none.
+     */
+    @Transaction
+    suspend fun edit(
+        noteId: Int,
+        accountId: String,
+        change: (NoteEntity) -> NoteEntity?
+    ): Pair<NoteEntity, NoteEntity?>? {
+        val before = getNoteById(noteId, accountId) ?: return null
+        val after = change(before)
+        if (after == null) deleteNote(noteId, accountId) else upsertNote(after)
+        return before to after
+    }
+
     @Query("DELETE FROM notes WHERE id = :noteId AND accountId = :accountId")
     suspend fun deleteNote(noteId: Int, accountId: String)
 
@@ -52,22 +73,31 @@ interface NoteDao {
      * answer was on its way is newer than it. The ones that are not uploaded (or in conflict) are never touched.
      *
      * @param complete [server] is the whole list, so the notes that are not in it are deleted.
-     * @return whether everything could be stored.
+     * @param unreadable the ones that the server has and could not read: they stay as they are.
+     * @return whether everything could be stored. The unreadable ones do not count: when they can be read, the list is
+     * another one.
      */
     @Transaction
     suspend fun storeFromServer(
         accountId: String,
         before: List<NoteEntity>,
         server: List<NoteEntity>,
-        complete: Boolean
+        complete: Boolean,
+        unreadable: Set<Int> = emptySet()
     ): Boolean {
         val rows = getAllNotes(accountId).associateBy { it.id }
         val known = before.associateBy { it.id }
-        val untouchable = (rows.keys + known.keys).filter { id ->
+        val changedHere = (rows.keys + known.keys).filter { id ->
             rows[id] != known[id] || rows[id]?.syncStatus != NotesSyncStatus.SYNCED
         }.toSet()
+        val untouchable = changedHere + unreadable
+        // A new note of ours whose answer got lost is left for the queue, which gives its row the id it has there.
+        // Stored as one more, it would be twice here, and the queue would no longer find it and would create it again.
+        val waiting = rows.values.filter { it.mayBeOnServer() }
+        val (ours, others) = server.filter { it.id !in untouchable }
+            .partition { note -> note.id !in rows && waiting.any { it.wentOutAs(note) } }
         upsertNotes(
-            server.filter { it.id !in untouchable }.map {
+            others.map {
                 // The list says `readonly = false` even for the notes that cannot be written; only the detail is right.
                 if (complete && rows[it.id]?.readonly == true) it.copy(readonly = true) else it
             }
@@ -76,7 +106,7 @@ interface NoteDao {
             val serverIds = server.map { it.id }.toSet()
             deleteNotesByIds(accountId, rows.keys.filter { it !in serverIds && it !in untouchable })
         }
-        return untouchable.isEmpty()
+        return changedHere.isEmpty() && ours.isEmpty()
     }
 
     // ── Offline-first sync ──
@@ -104,11 +134,17 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT' ORDER BY modified DESC")
     fun observeConflicts(accountId: String): Flow<List<NoteEntity>>
 
-    /** The POST of a note created offline goes out with [content]: from here on the server may already have it. */
-    @Query(
-        "UPDATE notes SET postAttempted = 1, sentContent = :content WHERE id = :noteId AND accountId = :accountId"
-    )
-    suspend fun markPostSent(noteId: Int, accountId: String, content: String)
+    /**
+     * The POST of a note created offline is about to go out: from here on the server may already have it, and what is
+     * changed is one more edit.
+     *
+     * @return the note as it has to go out, or `null` if it has been deleted here in the meantime.
+     */
+    @Transaction
+    suspend fun markPostSent(noteId: Int, accountId: String): NoteEntity? {
+        val row = getNoteById(noteId, accountId)?.takeIf { it.syncStatus == NotesSyncStatus.PENDING_CREATE }
+        return row?.copy(postAttempted = true, sentContent = row.content, pendingFields = "")?.also { upsertNote(it) }
+    }
 
     /** It did not even leave the device. */
     @Query(
@@ -117,97 +153,111 @@ interface NoteDao {
     suspend fun markPostNotSent(noteId: Int, accountId: String)
 
     /**
+     * The PUT of an edit goes out with [content]. Only an answer clears it: a PUT is tried several times, so the last
+     * failure does not say whether an earlier attempt arrived.
+     */
+    @Query("UPDATE notes SET sentContent = :content WHERE id = :noteId AND accountId = :accountId")
+    suspend fun markTextSent(noteId: Int, accountId: String, content: String)
+
+    /**
      * Reconcile a note created offline: drop the temporary-id row and insert the real one.
      * A plain upsert can't do this — the PK differs, so the temp row would linger.
      *
-     * What happens to the row while [newNote] is being uploaded is kept: if it is edited after
-     * [sentLocalModified], the newer text stays queued, and if it is deleted, the delete is queued.
+     * What happens to the row since [newNote] went out is kept: what is edited stays queued, and if it is deleted, the
+     * delete is queued. Without the row there is nothing to do: the user has signed out.
      */
     @Transaction
-    suspend fun replacePendingNote(
-        tempId: Int,
-        accountId: String,
-        newNote: NoteEntity,
-        sentLocalModified: Long
-    ) {
-        val row = getNoteById(tempId, accountId)
+    suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
+        val row = getNoteById(tempId, accountId) ?: return
         deleteNote(tempId, accountId)
+        if (row.syncStatus == NotesSyncStatus.PENDING_DELETE) {
+            upsertNote(newNote.copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+            return
+        }
+        val changed = (NoteFields.parse(row.pendingFields) ?: NoteFields.different(row, newNote)) +
+            setOfNotNull(NoteFields.CONTENT.takeIf { row.content != newNote.content })
         upsertNote(
-            when {
-                row == null || row.syncStatus == NotesSyncStatus.PENDING_DELETE ->
-                    newNote.copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
-                row.localModified > sentLocalModified -> row.copy(
-                    id = newNote.id,
-                    etag = newNote.etag,
-                    baseEtag = newNote.etag,
-                    syncStatus = NotesSyncStatus.PENDING_UPDATE,
-                    pendingFields = null, // all of them: it is not known which ones changed
-                    sentContent = null
-                )
-                else -> newNote
-            }
+            if (changed.isEmpty()) newNote
+            else newNote.copy(
+                title = if (NoteFields.TITLE in changed) row.title else newNote.title,
+                content = if (NoteFields.CONTENT in changed) row.content else newNote.content,
+                category = if (NoteFields.CATEGORY in changed) row.category else newNote.category,
+                favorite = if (NoteFields.FAVORITE in changed) row.favorite else newNote.favorite,
+                modified = row.modified,
+                localModified = row.localModified,
+                syncStatus = NotesSyncStatus.PENDING_UPDATE,
+                pendingFields = changed.joinToString(","),
+                conflictRemoteContent = newNote.content,
+                conflictRemoteEtag = newNote.etag
+            )
         )
     }
 
     /**
-     * Mark a pushed note SYNCED, adopting the server's fresh etag/modified and clearing conflict.
+     * The note no longer exists on the server and what was written here has to be created again. It goes back to the
+     * queue as a new one, so that if the answer gets lost it is looked for like any other.
      *
-     * Guarded by [pushedLocalModified]: if a newer offline edit advanced `localModified` while this
-     * push was in flight, the row is left PENDING_UPDATE so the newer edit is re-pushed instead of
-     * being silently swallowed (and a CONFLICT row is not flipped back to SYNCED).
+     * @return the new note, or `null` if it has been deleted here in the meantime.
      */
-    @Query(
-        "UPDATE notes SET syncStatus = 'SYNCED', etag = :etag, baseEtag = :etag, " +
-            "modified = :modified, localModified = 0, pendingFields = NULL, " +
-            "conflictRemoteContent = NULL, conflictRemoteEtag = NULL " +
-            "WHERE id = :noteId AND accountId = :accountId AND localModified <= :pushedLocalModified"
-    )
-    suspend fun markNoteAsSynced(
-        noteId: Int,
-        accountId: String,
-        etag: String,
-        modified: Long,
-        pushedLocalModified: Long
-    )
-
-    /**
-     * The note was edited again while [pushedLocalModified] was going up: the new edit starts from what we
-     * uploaded.
-     */
-    @Query(
-        "UPDATE notes SET etag = :etag, baseEtag = :etag WHERE id = :noteId AND accountId = :accountId " +
-            "AND syncStatus = 'PENDING_UPDATE' AND localModified > :pushedLocalModified"
-    )
-    suspend fun rebaseNewerEdit(noteId: Int, accountId: String, etag: String, pushedLocalModified: Long)
-
-    /** [sent] reached the server, which answered [server]. */
     @Transaction
-    suspend fun markUploaded(sent: NoteEntity, server: Note) {
-        markNoteAsSynced(sent.id, sent.accountId, server.etag, server.modified, sent.localModified)
-        // With the old etag, the next upload would be a conflict with ourselves.
-        rebaseNewerEdit(sent.id, sent.accountId, server.etag, sent.localModified)
+    suspend fun turnIntoNewNote(noteId: Int, accountId: String, newId: Int): NoteEntity? {
+        val row = getNoteById(noteId, accountId) ?: return null
+        deleteNote(noteId, accountId)
+        if (row.syncStatus == NotesSyncStatus.PENDING_DELETE) return null
+        return row.asNewNote(newId).also { upsertNote(it) }
     }
 
     /**
-     * After resending ours on top of someone else's etag, the row keeps what the server returns —
-     * which already carries theirs and ours — unless another edit is behind it (same guard as
-     * [markNoteAsSynced]: that one is uploaded on the next pass).
+     * [sent] is on the server, which has [server]: also what somebody else changed in the note, and the title that it
+     * gives it.
+     *
+     * If the note has been edited again since then, the newer edit stays queued and starts from here. Unless the text
+     * of the server is not the one that was being edited: with this etag it would be replaced without anybody having
+     * seen it, and with the old one the next upload finds out.
      */
     @Transaction
-    suspend fun adoptAfterResend(accountId: String, server: NoteEntity, pushedLocalModified: Long) {
-        val row = getNoteById(server.id, accountId) ?: return
-        if (row.localModified > pushedLocalModified) {
-            rebaseNewerEdit(server.id, accountId, server.etag, pushedLocalModified)
-            return
+    suspend fun markUploaded(sent: NoteEntity, server: NoteEntity) {
+        val row = getNoteById(sent.id, sent.accountId) ?: return
+        when {
+            row.syncStatus == NotesSyncStatus.PENDING_DELETE -> Unit
+            row.localModified <= sent.localModified -> upsertNote(server)
+            // The user had chosen mine, so the conflict is over also for what has been written since then.
+            server.content == sent.content && (row.syncStatus == NotesSyncStatus.PENDING_UPDATE ||
+                row.syncStatus == NotesSyncStatus.CONFLICT && sent.syncStatus == NotesSyncStatus.CONFLICT) ->
+                upsertNote(row.startingFrom(server.content, server.etag))
         }
-        upsertNote(server.copy(readonly = row.readonly || server.readonly))
     }
 
-    /** Park a note in CONFLICT, stashing the server's version for the user to resolve. */
+    /**
+     * The row [seen] becomes [other], or is deleted if it is null: the server refuses the edit, the user prefers the
+     * other version, the note is gone. If it has been edited again since it was seen, that is newer than the decision
+     * and it stays as it is, with all the text.
+     */
+    @Transaction
+    suspend fun replaceUnlessEdited(seen: NoteEntity, other: NoteEntity?) {
+        val row = getNoteById(seen.id, seen.accountId) ?: return
+        if (row.localModified > seen.localModified) return
+        if (other == null) deleteNote(seen.id, seen.accountId) else upsertNote(other)
+    }
+
+    /** The edit that is waiting starts from what the server has now. */
+    @Transaction
+    suspend fun startFrom(noteId: Int, accountId: String, content: String, etag: String) {
+        getNoteById(noteId, accountId)
+            ?.takeIf { it.syncStatus == NotesSyncStatus.PENDING_UPDATE }
+            ?.let { upsertNote(it.startingFrom(content, etag)) }
+    }
+
+    /**
+     * Park a note in CONFLICT, stashing the server's version for the user to resolve. Not if it has been deleted.
+     *
+     * No note of the server has that ETag, so if the row goes back to the queue without an answer, it is a conflict
+     * again.
+     */
     @Query(
-        "UPDATE notes SET syncStatus = 'CONFLICT', " +
+        "UPDATE notes SET syncStatus = 'CONFLICT', baseEtag = 'conflict', " +
             "conflictRemoteContent = :remoteContent, conflictRemoteEtag = :remoteEtag " +
-            "WHERE id = :noteId AND accountId = :accountId"
+            "WHERE id = :noteId AND accountId = :accountId AND syncStatus != 'PENDING_DELETE'"
     )
     suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?)
 
@@ -224,21 +274,17 @@ interface NoteDao {
         val touched = NoteFields.parse(row.pendingFields)
         val textRefused = (touched == null || NoteFields.CONTENT in touched) &&
             row.content.isNotBlank() && row.content != server.content
-        val copy = if (!textRefused) null else row.copy(
-            id = copyId,
-            title = row.title + " (copy)",
-            readonly = false,
-            etag = "",
-            baseEtag = "",
-            syncStatus = NotesSyncStatus.PENDING_CREATE,
-            postAttempted = false,
-            sentContent = null,
-            pendingFields = null,
-            conflictRemoteContent = null,
-            conflictRemoteEtag = null
-        )
+        val copy = if (!textRefused) null else row.asNewNote(copyId).copy(title = row.title + " (copy)")
         copy?.let { upsertNote(it) }
         upsertNote(server.copy(readonly = true))
         return copy
+    }
+
+    /** Both versions of a conflict stay: mine as a new note, and the row with the one of the [server]. */
+    @Transaction
+    suspend fun keepBoth(accountId: String, server: NoteEntity, copyId: Int, copySuffix: String) {
+        val mine = getNoteById(server.id, accountId) ?: return
+        upsertNote(mine.asNewNote(copyId).copy(title = mine.title + copySuffix))
+        upsertNote(server)
     }
 }

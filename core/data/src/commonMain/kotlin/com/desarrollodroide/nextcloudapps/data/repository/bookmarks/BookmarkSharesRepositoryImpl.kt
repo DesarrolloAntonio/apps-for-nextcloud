@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkSharesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -15,50 +16,29 @@ internal class BookmarkSharesRepositoryImpl(
     override suspend fun getFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<String> {
-        return try {
-            val response = bookmarksApi.getFolderPublicToken(folderId)
-            Result.success(response.item)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<String> = suspendRunCatching {
+        bookmarksApi.getFolderPublicToken(folderId).item
     }
 
     override suspend fun createFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<String> {
-        return try {
-            val response = bookmarksApi.createFolderPublicToken(folderId)
-            Result.success(response.item)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<String> = suspendRunCatching {
+        bookmarksApi.createFolderPublicToken(folderId).item
     }
 
     override suspend fun deleteFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.deleteFolderPublicToken(folderId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.deleteFolderPublicToken(folderId)
     }
 
     override suspend fun getFolderShares(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<List<Share>> {
-        return try {
-            val response = bookmarksApi.getFolderShares(folderId)
-            val shares = response.data?.map { it.toDomain() } ?: emptyList()
-            Result.success(shares)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<List<Share>> = suspendRunCatching {
+        bookmarksApi.getFolderShares(folderId).data?.map { it.toDomain() } ?: emptyList()
     }
 
     override suspend fun createShare(
@@ -68,21 +48,14 @@ internal class BookmarkSharesRepositoryImpl(
         type: Int,
         canWrite: Boolean,
         canShare: Boolean
-    ): Result<Share> {
-        return try {
-            val request = CreateShareRequest(
-                participant = participant,
-                type = type,
-                canWrite = canWrite,
-                canShare = canShare
-            )
-            val response = bookmarksApi.createShare(folderId, request.toDTO())
-            response.item?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to create share"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Share> = suspendRunCatching {
+        val request = CreateShareRequest(
+            participant = participant,
+            type = type,
+            canWrite = canWrite,
+            canShare = canShare
+        )
+        bookmarksApi.createShare(folderId, request.toDTO()).item?.toDomain() ?: error("Failed to create share")
     }
 
     override suspend fun updateShare(
@@ -90,30 +63,15 @@ internal class BookmarkSharesRepositoryImpl(
         shareId: Int,
         canWrite: Boolean,
         canShare: Boolean
-    ): Result<Share> {
-        return try {
-            val request = UpdateShareRequest(
-                canWrite = canWrite,
-                canShare = canShare
-            )
-            val response = bookmarksApi.updateShare(shareId, request.toDTO())
-            response.item?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to update share"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Share> = suspendRunCatching {
+        val request = UpdateShareRequest(canWrite = canWrite, canShare = canShare)
+        bookmarksApi.updateShare(shareId, request.toDTO()).item?.toDomain() ?: error("Failed to update share")
     }
 
     override suspend fun deleteShare(
         account: NextcloudAccount,
         shareId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.deleteShare(shareId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.deleteShare(shareId)
     }
 }

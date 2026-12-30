@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,15 +34,19 @@ import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 /**
  * A date's value in the attribute panel: the date in bold and, beside it, how long is left
@@ -96,112 +101,122 @@ fun CardDateValue(
  * turns into `Patch.Set(null)`, different from "do not touch this". The clear button only
  * appears if there was already a date.
  */
-@OptIn(ExperimentalMaterial3Api::class, kotlin.time.ExperimentalTime::class)
 @Composable
 fun CardDateTimePickerDialog(
     value: String?,
     onValueChange: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val parsed = remember(value) { parseDateTime(value) }
-    var pickedDate by remember(value) { mutableStateOf(parsed?.date) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    val current = remember(value) { parseDateTime(value) }
+    // In days, because a `LocalDate` cannot be saved, and turning the device would start again from the calendar.
+    var pickedDay by rememberSaveable(value) { mutableStateOf(current?.date?.toEpochDays()) }
+    var showsTime by rememberSaveable { mutableStateOf(false) }
 
-    if (!showTimePicker) {
-        val today = kotlin.time.Clock.System.now()
-            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val initialDate = pickedDate ?: today
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-        )
-
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            pickedDate = Instant.fromEpochMilliseconds(millis)
-                                .toLocalDateTime(TimeZone.UTC).date
-                            showTimePicker = true
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.deck_next))
-                }
-            },
-            dismissButton = {
-                Row {
-                    if (value != null) {
-                        TextButton(
-                            onClick = {
-                                onValueChange(null)
-                                onDismiss()
-                            }
-                        ) {
-                            Text(stringResource(UiR.string.common_clear))
-                        }
-                    }
-                    TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
-                }
+    if (showsTime) {
+        TimeDialog(
+            initial = current?.time ?: LocalTime(8, 0),
+            onDismiss = onDismiss,
+            onBack = { showsTime = false },
+            onPick = { time ->
+                pickedDay?.let { onValueChange(instantOf(LocalDate.fromEpochDays(it), time)) }
+                onDismiss()
             }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    } else {
-        val initialTime = parsed?.time ?: LocalTime(8, 0)
-        val timePickerState = rememberTimePickerState(
-            initialHour = initialTime.hour,
-            initialMinute = initialTime.minute,
-            is24Hour = true
         )
-
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.deck_select_time)) },
-            text = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TimePicker(state = timePickerState)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickedDate?.let { date ->
-                            val time = LocalTime(timePickerState.hour, timePickerState.minute)
-                            val instant = LocalDateTime(date, time)
-                                .toInstant(TimeZone.currentSystemDefault())
-                            onValueChange(instant.toString())
-                        }
-                        onDismiss()
-                    }
-                ) {
-                    Text(stringResource(R.string.deck_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(UiR.string.common_back)) }
+    } else {
+        DateDialog(
+            initialDay = pickedDay,
+            onDismiss = onDismiss,
+            onClear = {
+                onValueChange(null)
+                onDismiss()
+            }.takeIf { value != null },
+            onPick = {
+                pickedDay = it
+                showsTime = true
             }
         )
     }
 }
 
-@OptIn(kotlin.time.ExperimentalTime::class)
+/** @param initialDay in days since 1970. Null, today. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class)
+@Composable
+private fun DateDialog(
+    initialDay: Long?,
+    onDismiss: () -> Unit,
+    onClear: (() -> Unit)?,
+    onPick: (Long) -> Unit
+) {
+    // The calendar works in UTC: what matters is the day and not the time.
+    val day = initialDay ?: Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toEpochDays()
+    val state = rememberDatePickerState(initialSelectedDateMillis = day * MILLIS_PER_DAY)
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { state.selectedDateMillis?.let { onPick(it / MILLIS_PER_DAY) } }) {
+                Text(stringResource(R.string.deck_next))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (onClear != null) {
+                    TextButton(onClick = onClear) { Text(stringResource(UiR.string.common_clear)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
+            }
+        }
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+private const val MILLIS_PER_DAY = 86_400_000L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(
+    initial: LocalTime,
+    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+    onPick: (LocalTime) -> Unit
+) {
+    val state = rememberTimePickerState(
+        initialHour = initial.hour,
+        initialMinute = initial.minute,
+        is24Hour = true
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.deck_select_time)) },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) }
+        },
+        confirmButton = {
+            TextButton(onClick = { onPick(LocalTime(state.hour, state.minute)) }) {
+                Text(stringResource(R.string.deck_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onBack) { Text(stringResource(UiR.string.common_back)) }
+        }
+    )
+}
+
+/** What the server is sent: the instant, from the date and the time that the device shows. */
+@OptIn(ExperimentalTime::class)
+private fun instantOf(date: LocalDate, time: LocalTime): String =
+    LocalDateTime(date, time).toInstant(TimeZone.currentSystemDefault()).toString()
+
+@OptIn(ExperimentalTime::class)
 private fun parseDateTime(value: String?): LocalDateTime? {
     if (value.isNullOrBlank()) return null
-    return try {
-        Instant.parse(value).toLocalDateTime(TimeZone.currentSystemDefault())
-    } catch (e: Exception) {
-        null
-    }
+    return runCatching { Instant.parse(value).toLocalDateTime(TimeZone.currentSystemDefault()) }.getOrNull()
 }
 
 /** "dd/MM/yyyy, HH:mm". */
-@OptIn(kotlin.time.ExperimentalTime::class)
-internal fun formatDisplayDate(dateString: String?): String {
+@OptIn(ExperimentalTime::class)
+private fun formatDisplayDate(dateString: String?): String {
     val localDateTime = parseDateTime(dateString) ?: return dateString.orEmpty()
 
     val day = localDateTime.day.toString().padStart(2, '0')
@@ -211,4 +226,10 @@ internal fun formatDisplayDate(dateString: String?): String {
     val minute = localDateTime.minute.toString().padStart(2, '0')
 
     return "$day/$month/$year, $hour:$minute"
+}
+
+@ThemePreviews
+@Composable
+private fun CardDateTimePickerDialogPreview() {
+    AppTheme { CardDateTimePickerDialog(value = "2026-03-14T09:00:00Z", onValueChange = {}, onDismiss = {}) }
 }

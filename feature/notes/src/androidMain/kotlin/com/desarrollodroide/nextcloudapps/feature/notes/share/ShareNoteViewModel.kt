@@ -15,6 +15,7 @@ import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -210,7 +211,9 @@ class ShareNoteViewModel(
         val cached = allNotes.firstOrNull { it.id == noteId } ?: return
         updateReady { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            val current = if (noteId > 0) getNotes.getNote(session, noteId).getOrNull() ?: cached else cached
+            val server = if (noteId > 0) getNotes.getNote(session, noteId).getOrNull() else null
+            // The cache is looked at again: the editor may have saved something while the server did not answer.
+            val current = server ?: getNotes.observeNotes(session).first().firstOrNull { it.id == noteId } ?: cached
             manageNotes.updateNote(
                 account = session,
                 noteId = noteId,

@@ -32,6 +32,7 @@ struct CreateBoardSheet: View {
                                 .onTapGesture {
                                     selectedColor = color
                                 }
+                                .colorChoiceAccessibility(Color(hex: color), isSelected: selectedColor == color)
                         }
                     }
                     .padding(.vertical, 8)

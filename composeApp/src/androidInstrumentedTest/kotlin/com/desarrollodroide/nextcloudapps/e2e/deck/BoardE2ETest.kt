@@ -248,7 +248,7 @@ class BoardE2ETest : BaseE2ETest() {
 
         // If not found, try scrolling
         if (!cloneAppeared) {
-            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
+            listOnScreen()?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             takeScreenshot("07d_after_scroll")
         }
@@ -273,22 +273,15 @@ class BoardE2ETest : BaseE2ETest() {
 
         // The clone is in the "Archived" section: expand it first to see it.
         // It lives at the END of the board list, so it may not fit on screen.
-        val archivedSection = findScrolling(By.textContains("Archived"))
-        if (archivedSection != null) {
-            archivedSection.click()
-            waitFor(1500)
-            takeScreenshot("09_archived_section_expanded")
-        } else {
-            takeScreenshot("09_no_archived_section_found")
-            throw AssertionError("Archived section not found")
-        }
+        assertTrue("There should be an archived section", expandArchivedSection())
+        takeScreenshot("09_archived_section_expanded")
 
         // Now the clone should be visible
         var cloneVisibleInArchived = boardExists("(copy)")
 
         // If still not visible, try scrolling
         if (!cloneVisibleInArchived) {
-            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
+            listOnScreen()?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             takeScreenshot("09b_after_scroll")
             cloneVisibleInArchived = boardExists("(copy)")

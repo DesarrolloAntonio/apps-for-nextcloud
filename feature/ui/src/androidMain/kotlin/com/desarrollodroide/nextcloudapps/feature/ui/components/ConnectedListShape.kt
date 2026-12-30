@@ -15,6 +15,14 @@ import androidx.compose.ui.unit.dp
  */
 enum class ListGroupPosition { Top, Middle, Bottom, Single }
 
+/** Where the item [index] falls in a group of [count]. */
+fun positionOf(index: Int, count: Int): ListGroupPosition = when {
+    count == 1 -> ListGroupPosition.Single
+    index == 0 -> ListGroupPosition.Top
+    index == count - 1 -> ListGroupPosition.Bottom
+    else -> ListGroupPosition.Middle
+}
+
 /**
  * Shape for a list item participating in a connected group. Mirrors what `ButtonGroupDefaults` does for buttons; M3 has
  * no public equivalent for ListItem.

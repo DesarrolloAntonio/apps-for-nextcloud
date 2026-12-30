@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,18 +13,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Brightness4
@@ -39,10 +40,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,18 +55,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.model.ThemeMode
-import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsPage
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColor
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColors
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.foundation.BorderStroke
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
+import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.settings.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -88,127 +90,78 @@ fun AppThemeScreen(
     onDynamicColorsChanged: (Boolean) -> Unit,
     onBackClick: () -> Unit,
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(UiR.string.common_back),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.settings_app_theme),
-                    modifier = Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+    SettingsPage(
+        title = stringResource(R.string.settings_app_theme),
+        headline = stringResource(R.string.settings_pick_a_palette),
+        description = stringResource(R.string.settings_every_surface_label_and_board_color_comes),
+        onBackClick = onBackClick
+    ) {
+        ThemePreview(
+            caption = themeCaption(themeMode, seedColor, useDynamicColors),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 28.dp),
+        )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 24.dp)
-            ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SettingsSectionHeader(icon = Icons.Outlined.Brightness4, label = stringResource(R.string.settings_mode))
+            ThemeModeGroup(current = themeMode, onSelect = onThemeModeChanged)
+            if (themeMode == ThemeMode.AUTO) {
                 Text(
-                    text = stringResource(R.string.settings_pick_a_palette),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.8).sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.settings_every_surface_label_and_board_color_comes),
-                    modifier = Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(R.string.settings_follows_the_system_theme),
+                    modifier = Modifier.padding(start = 10.dp, top = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
 
-            ThemePreview(
-                caption = themeCaption(themeMode, seedColor, useDynamicColors),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 28.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 32.dp)
+        ) {
+            SettingsSectionHeader(
+                icon = Icons.Outlined.Wallpaper,
+                label = stringResource(R.string.settings_wallpaper)
             )
+            WallpaperTile(
+                checked = useDynamicColors,
+                onCheckedChange = onDynamicColorsChanged,
+            )
+        }
 
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                SettingsSectionHeader(icon = Icons.Outlined.Brightness4, label = stringResource(R.string.settings_mode))
-                ThemeModeGroup(current = themeMode, onSelect = onThemeModeChanged)
-                if (themeMode == ThemeMode.AUTO) {
+        Column(modifier = Modifier.padding(top = 32.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingsSectionHeader(
+                    icon = Icons.Outlined.Palette,
+                    label = stringResource(R.string.settings_palette)
+                )
+                if (useDynamicColors) {
                     Text(
-                        text = stringResource(R.string.settings_follows_the_system_theme),
-                        modifier = Modifier.padding(start = 10.dp, top = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(R.string.settings_off_while_wallpaper_colors_are_on),
+                        modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 32.dp)
-            ) {
-                SettingsSectionHeader(
-                    icon = Icons.Outlined.Wallpaper,
-                    label = stringResource(R.string.settings_wallpaper)
-                )
-                WallpaperTile(
-                    checked = useDynamicColors,
-                    onCheckedChange = onDynamicColorsChanged,
-                )
-            }
-
-            Column(modifier = Modifier.padding(top = 32.dp)) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsSectionHeader(
-                        icon = Icons.Outlined.Palette,
-                        label = stringResource(R.string.settings_palette)
-                    )
-                    if (useDynamicColors) {
-                        Text(
-                            text = stringResource(R.string.settings_off_while_wallpaper_colors_are_on),
-                            modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                PaletteRow(
-                    seedColor = seedColor,
-                    dimmed = useDynamicColors,
-                    // Choosing a palette IS the intent to use it, so it turns off the wallpaper
-                    // color, which wins over it. Without this a palette would stay selected while
-                    // the app is painted in another color.
-                    onSelect = { seed ->
-                        if (useDynamicColors) onDynamicColorsChanged(false)
-                        onSeedColorSelected(seed)
-                    },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
+            PaletteRow(
+                seedColor = seedColor,
+                dimmed = useDynamicColors,
+                // Choosing a palette IS the intent to use it, so it turns off the wallpaper
+                // color, which wins over it. Without this a palette would stay selected while
+                // the app is painted in another color.
+                onSelect = { seed ->
+                    if (useDynamicColors) onDynamicColorsChanged(false)
+                    onSeedColorSelected(seed)
+                },
+            )
         }
+
+        Spacer(modifier = Modifier.height(40.dp))
     }
 }
 
@@ -396,7 +349,7 @@ private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
         Triple(ThemeMode.DARK, stringResource(R.string.settings_dark), Icons.Outlined.DarkMode),
     )
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         entries.forEach { (mode, label, icon) ->
@@ -441,7 +394,7 @@ private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                             )
                         }
                     )
-                    .clickable { onSelect(mode) },
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(mode) }),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -486,7 +439,7 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
             .testTag("theme_wallpaper_tile")
             .clip(RoundedCornerShape(32.dp))
             .background(container)
-            .clickable { onCheckedChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -528,7 +481,8 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
                 color = content.copy(alpha = 0.82f),
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        // The whole tile is the switch: with an action of its own, TalkBack would stop here too, without a name to say.
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -641,7 +595,7 @@ private fun PaletteSwatch(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -670,3 +624,26 @@ fun AppThemeRoute(
         onBackClick = onBackClick,
     )
 }
+
+@Composable
+private fun ScreenPreview(themeMode: ThemeMode, seedColor: Int? = null, useDynamicColors: Boolean = false) {
+    AppTheme {
+        AppThemeScreen(
+            themeMode = themeMode,
+            seedColor = seedColor,
+            useDynamicColors = useDynamicColors,
+            onThemeModeChanged = {},
+            onSeedColorSelected = {},
+            onDynamicColorsChanged = {},
+            onBackClick = {}
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun PalettePreview() = ScreenPreview(ThemeMode.AUTO)
+
+@ThemePreviews
+@Composable
+private fun WallpaperColorsPreview() = ScreenPreview(ThemeMode.LIGHT, useDynamicColors = true)

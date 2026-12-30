@@ -117,10 +117,13 @@ struct NewsFeedsView: View {
         // and nothing here needs it, since the actions are in menus and not in `swipeActions`.
         ScrollView {
             VStack(spacing: 0) {
-                if viewModel.isLoading && viewModel.feeds.isEmpty {
+                if viewModel.phase == .loading {
                     NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
+                } else if viewModel.phase == .failed {
+                    AppEmptyStateView.loadFailed(viewModel.loadFailure) { Task { await viewModel.refresh() } }
+                        .padding(.top, 40)
                 } else if viewModel.feeds.isEmpty {
                     AppEmptyStateView.noFeeds(accentColor: themeManager.accentColor) {
                         showAddFeedSheet = true
@@ -183,7 +186,7 @@ struct NewsFeedsView: View {
             await viewModel.refresh()
         }
         .navigationDestination(isPresented: $showAllArticles) {
-            NewsArticlesViewLocal(feed: nil, viewModel: viewModel)
+            NewsArticlesViewLocal(viewModel: viewModel)
                 .onAppear { viewModel.setArticlesPaneVisible(true) }
                 // Once it has gone, or the list would be emptied while it slides away. An open article also covers it,
                 // and needs the list for its arrows.
@@ -191,8 +194,8 @@ struct NewsFeedsView: View {
                     if !showAllArticles { viewModel.setArticlesPaneVisible(false) }
                 }
         }
-        .navigationDestination(item: $selectedFeed) { feed in
-            NewsArticlesViewLocal(feed: feed, viewModel: viewModel) { newFeed in
+        .navigationDestination(item: $selectedFeed) { _ in
+            NewsArticlesViewLocal(viewModel: viewModel) { newFeed in
                 selectedFeed = newFeed
                 viewModel.selectFeed(newFeed)
                 // Auto-expand parent folder when navigating back
@@ -201,8 +204,8 @@ struct NewsFeedsView: View {
                 }
             }
         }
-        .navigationDestination(item: $selectedFolder) { folder in
-            NewsArticlesViewLocal(folder: folder, viewModel: viewModel)
+        .navigationDestination(item: $selectedFolder) { _ in
+            NewsArticlesViewLocal(viewModel: viewModel)
         }
         .sheet(isPresented: $showAddFeedSheet) {
             AddFeedSheet(folders: viewModel.folders) { url, folderId in
@@ -256,7 +259,7 @@ struct NewsFeedsView: View {
     @ViewBuilder
     private var feedsSection: some View {
         let folders = viewModel.visibleFolders
-        let loose = viewModel.feedsWithoutFolder
+        let loose = Array(viewModel.uiState.looseFeeds)
 
         if !folders.isEmpty {
             MistGroupLabel(String(localized: "Folders")) { syncingIndicator }

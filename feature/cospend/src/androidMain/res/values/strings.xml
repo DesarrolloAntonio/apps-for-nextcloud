@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cospend_add_again">Add it again</string>
+    <string name="cospend_all_settled">All settled</string>
+    <string name="cospend_amount">Amount</string>
+    <string name="cospend_archived">Archived</string>
+    <string name="cospend_balances">Balances</string>
+    <string name="cospend_bin">Bin</string>
+    <string name="cospend_bin_is_empty">The bin is empty</string>
+    <string name="cospend_bin_is_empty_hint">Expenses that anyone moves to the bin can be put back from here.</string>
+    <string name="cospend_by_weight">each one by their weight</string>
+    <string name="cospend_category">Category</string>
+    <string name="cospend_category_and_payment">Category and payment</string>
+    <string name="cospend_choose">Choose</string>
+    <string name="cospend_comment">Comment</string>
+    <string name="cospend_date">Date</string>
+    <string name="cospend_delete_for_good">Delete for good</string>
+    <string name="cospend_delete_for_good_text">“%1$s” will be deleted for everyone. This can\'t be undone.</string>
+    <string name="cospend_delete_for_good_title">Delete for good?</string>
+    <string name="cospend_duplicate">Duplicate</string>
+    <string name="cospend_edit_expense">Edit expense</string>
+    <string name="cospend_empty_bin">Empty bin</string>
+    <string name="cospend_empty_bin_text">Everything in it will be deleted for everyone. This can\'t be undone.</string>
+    <string name="cospend_empty_bin_title">Empty the bin?</string>
+    <string name="cospend_equal_parts">equal parts</string>
+    <string name="cospend_expense_is_gone">This expense isn\'t there any more</string>
+    <string name="cospend_expense_is_gone_hint">Someone may have moved it to the bin.</string>
+    <string name="cospend_expenses">Expenses</string>
+    <string name="cospend_for_whom">For whom</string>
+    <string name="cospend_for_you">you</string>
+    <string name="cospend_get_back">get back</string>
+    <string name="cospend_gets_back">gets back</string>
+    <string name="cospend_gone_while_writing">Someone deleted this expense while you were writing. If you save it, it\'s added again.</string>
+    <string name="cospend_move_to_bin">Move to the bin</string>
+    <string name="cospend_needs_you">Needs your answer</string>
+    <string name="cospend_new_expense">New expense</string>
+    <string name="cospend_no_expenses">No expenses yet</string>
+    <string name="cospend_no_expenses_hint">Add the first one: who paid, how much and for whom.</string>
+    <string name="cospend_no_name">No name</string>
+    <string name="cospend_no_payment">No payment method</string>
+    <string name="cospend_no_people">There\'s nobody in this project yet</string>
+    <string name="cospend_no_people_hint">People are added in Cospend, on your server. After that, you can write down expenses here.</string>
+    <string name="cospend_no_projects">No projects yet</string>
+    <string name="cospend_no_projects_hint">Create one in Cospend on your server, or ask someone to share theirs with you.</string>
+    <string name="cospend_nobody">nobody</string>
+    <string name="cospend_not_for_you">not for you</string>
+    <string name="cospend_not_installed">Cospend isn\'t on your server</string>
+    <string name="cospend_not_installed_text">Ask your administrator to install Cospend from the Nextcloud app store.</string>
+    <string name="cospend_nothing_owed">Nobody owes you anything for this, nor do you.</string>
+    <string name="cospend_others_owe_you">The others owe you %1$s for this.</string>
+    <string name="cospend_owe">owe</string>
+    <string name="cospend_owes">owes</string>
+    <string name="cospend_paid_for">%1$s paid for %2$s</string>
+    <string name="cospend_paid_for_everyone">%1$s paid for everyone</string>
+    <string name="cospend_paid_to">%1$s paid %2$s</string>
+    <string name="cospend_paid_you">%1$s paid you</string>
+    <string name="cospend_payment">Payment</string>
+    <string name="cospend_problem_erased">Someone deleted this expense while you were changing it.</string>
+    <string name="cospend_problem_in_bin">Someone moved this expense to the bin while you were changing it.</string>
+    <string name="cospend_problem_not_allowed">You can\'t make this change in this project any more.</string>
+    <string name="cospend_problem_refused">The server didn\'t accept this change.</string>
+    <string name="cospend_problem_refused_because">The server didn\'t accept this change: %1$s</string>
+    <string name="cospend_problem_stuck">The server has failed several times with this change.</string>
+    <string name="cospend_project_gone">Not shared with you any more</string>
+    <string name="cospend_project_is_gone">This project isn\'t there any more</string>
+    <string name="cospend_project_is_gone_hint">It may have been deleted, or not be shared with you any more.</string>
+    <string name="cospend_put_back">Put back</string>
+    <string name="cospend_put_back_with_my_change">Put back with my change</string>
+    <string name="cospend_reimbursement">Reimbursement</string>
+    <string name="cospend_repeats">Repeats</string>
+    <string name="cospend_repeats_text">The server adds the next ones on its own</string>
+    <string name="cospend_see_in_app_store">See Cospend in the app store</string>
+    <string name="cospend_server_too_old">Update Cospend on your server</string>
+    <string name="cospend_server_too_old_text">This app needs Cospend 3.0.4 or later.</string>
+    <string name="cospend_settled">settled</string>
+    <string name="cospend_someone">Someone</string>
+    <string name="cospend_spent">%1$s spent</string>
+    <string name="cospend_spent_together">Spent together</string>
+    <string name="cospend_title" translatable="false">Cospend</string>
+    <string name="cospend_two_people">%1$s and %2$s</string>
+    <string name="cospend_waiting_to_upload">Waiting to upload</string>
+    <string name="cospend_what_was_it">What was it?</string>
+    <string name="cospend_who_is_owed_what">Who is owed what</string>
+    <string name="cospend_who_paid">Who paid</string>
+    <string name="cospend_yesterday">Yesterday</string>
+    <string name="cospend_you">You</string>
+    <string name="cospend_you_get_back">You get back</string>
+    <string name="cospend_you_owe">You owe</string>
+    <string name="cospend_you_owe_for_this">You owe %1$s for this.</string>
+    <string name="cospend_you_paid_for">You paid for %1$s</string>
+    <string name="cospend_you_paid_for_everyone">You paid for everyone</string>
+    <string name="cospend_you_paid_to">You paid %1$s</string>
+    <string name="cospend_your_part">your part %1$s</string>
+
+    <plurals name="cospend_equal_parts_count">
+        <item quantity="one">%1$d equal part</item>
+        <item quantity="other">%1$d equal parts</item>
+    </plurals>
+    <plurals name="cospend_expenses_need_you">
+        <item quantity="one">%1$d expense needs you</item>
+        <item quantity="other">%1$d expenses need you</item>
+    </plurals>
+    <plurals name="cospend_for_people">
+        <item quantity="one">For %1$d person</item>
+        <item quantity="other">For %1$d people</item>
+    </plurals>
+    <plurals name="cospend_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="cospend_problem_project_gone">
+        <item quantity="one">This project isn\'t shared with you any more, and %1$d change you made didn\'t get to go up.</item>
+        <item quantity="other">This project isn\'t shared with you any more, and %1$d changes you made didn\'t get to go up.</item>
+    </plurals>
+</resources>

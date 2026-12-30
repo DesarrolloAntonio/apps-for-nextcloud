@@ -1,157 +1,51 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
-import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.decode
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.OcsResponseDTO
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.*
-import io.ktor.http.*
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCommentRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.OcsResponseDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCommentRequestDTO
+import io.ktor.client.HttpClient
+import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.http.HttpMethod
 import kotlinx.serialization.json.Json
 
 internal class KtorDeckCommentsApi(
-    private val httpClient: HttpClient,
-    private val sessionProvider: () -> SessionInfo,
+    httpClient: HttpClient,
+    sessionProvider: () -> SessionInfo,
     private val json: Json
 ) : DeckCommentsApi {
 
-    private val logger = Logger.withTag("KtorDeckCommentsApi")
+    private val requests = NextcloudRequests(
+        httpClient, sessionProvider, API_BASE_PATH, Logger.withTag("KtorDeckCommentsApi"), isOcs = true
+    )
 
-    companion object {
-        private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
+    private companion object {
+        const val API_BASE_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
     }
 
-    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {        
-        headers {
-            append(HttpHeaders.Authorization, session.authHeader)
-            append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-            append(HttpHeaders.Accept, ContentType.Application.Json.toString())
-            append("OCS-APIRequest", "true")
-        }
-        contentType(ContentType.Application.Json)
-    }
-
-    override suspend fun getComments(
-        cardId: Int,
-        limit: Int,
-        offset: Int
-    ): List<CommentDTO> {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments"
-        logger.d { "🌐 API Request - GET $url" }
-
-        val response = httpClient.get(url) {
-            ocsHeaders(session)
+    override suspend fun getComments(cardId: Int, limit: Int, offset: Int): List<CommentDTO> =
+        requests.send("fetch comments", HttpMethod.Get, "/cards/$cardId/comments") {
             parameter("limit", limit)
             parameter("offset", offset)
-        }
+        }.decode<OcsResponseDTO<List<CommentDTO>>>(json).ocs.data
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch comments with status: ${response.status}"
-            )
-        }
+    override suspend fun createComment(cardId: Int, message: String, parentId: Int?): CommentDTO =
+        requests.send("create comment", HttpMethod.Post, "/cards/$cardId/comments", saysWhy = true) {
+            setBody(CreateCommentRequestDTO(message = message, parentId = parentId))
+        }.decode<OcsResponseDTO<CommentDTO>>(json).ocs.data
 
-        val responseText = response.body<String>()
-        val ocsResponse = json.decodeFromString<OcsResponseDTO<List<CommentDTO>>>(responseText)
-        logger.d { "📦 API Response - Fetched ${ocsResponse.ocs.data.size} comments" }
+    override suspend fun updateComment(cardId: Int, commentId: Int, message: String): CommentDTO =
+        requests.send("update comment", HttpMethod.Put, "/cards/$cardId/comments/$commentId") {
+            setBody(UpdateCommentRequestDTO(message = message))
+        }.decode<OcsResponseDTO<CommentDTO>>(json).ocs.data
 
-        return ocsResponse.ocs.data
-    }
-
-    override suspend fun createComment(
-        cardId: Int,
-        message: String,
-        parentId: Int?
-    ): CommentDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Creating comment for card: $cardId" }
-
-        val requestBody = CreateCommentRequestDTO(
-            message = message,
-            parentId = parentId
-        )
-
-        val response = httpClient.post(url) {
-            ocsHeaders(session)
-            setBody(requestBody)
-        }
-
-        if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to create comment. Status: ${response.status}, Error: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                "Failed to create comment with status: ${response.status}. Error: $errorBody"
-            )
-        }
-
-        val responseText = response.body<String>()
-        val ocsResponse = json.decodeFromString<OcsResponseDTO<CommentDTO>>(responseText)
-        return ocsResponse.ocs.data
-    }
-
-    override suspend fun updateComment(
-        cardId: Int,
-        commentId: Int,
-        message: String
-    ): CommentDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments/$commentId"
-        logger.d { "🌐 API Request - PUT $url" }
-
-        val requestBody = UpdateCommentRequestDTO(
-            message = message
-        )
-
-        val response = httpClient.put(url) {
-            ocsHeaders(session)
-            setBody(requestBody)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update comment with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        val ocsResponse = json.decodeFromString<OcsResponseDTO<CommentDTO>>(responseText)
-        return ocsResponse.ocs.data
-    }
-
-    override suspend fun deleteComment(
-        cardId: Int,
-        commentId: Int
-    ) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments/$commentId"
-        logger.d { "🌐 API Request - DELETE $url" }
-
-        val response = httpClient.delete(url) {
-            ocsHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete comment with status: ${response.status}"
-            )
-        }
-
-        logger.d { "✅ Comment $commentId deleted successfully" }
+    override suspend fun deleteComment(cardId: Int, commentId: Int) {
+        requests.send("delete comment", HttpMethod.Delete, "/cards/$cardId/comments/$commentId")
     }
 }

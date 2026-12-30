@@ -28,6 +28,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.desarrollodroide.nextcloudapps.ui.R
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
@@ -71,14 +72,16 @@ fun AuthenticatedAsyncImage(
      * Called when the image has been drawn. For callers that show something else in the meantime
      * (a bookmark's initial until its favicon arrives) and remove it only if the image arrives.
      */
-    onSuccess: (() -> Unit)? = null
+    onSuccess: (() -> Unit)? = null,
+    onError: (() -> Unit)? = null
 ) {
     val platformContext = LocalPlatformContext.current
     
     // Reuse one loader per token across all attachment images.
     val imageLoader = remember(authToken) {
         sharedImageLoaders.getOrPut(authToken) {
-            val httpClient = HttpClient {
+            // It has to be named: there is another engine in the app, for WebDAV, and it could take that one.
+            val httpClient = HttpClient(Android) {
                 defaultRequest {
                     header("Authorization", authToken)
                     header("OCS-APIRequest", "true")
@@ -117,6 +120,7 @@ fun AuthenticatedAsyncImage(
         alignment = alignment,
         modifier = modifier,
         onSuccess = onSuccess?.let { callback -> { _: AsyncImagePainter.State.Success -> callback() } },
+        onError = onError?.let { callback -> { _: AsyncImagePainter.State.Error -> callback() } },
         loading = {
             if (showLoadingIndicator) {
                 Box(

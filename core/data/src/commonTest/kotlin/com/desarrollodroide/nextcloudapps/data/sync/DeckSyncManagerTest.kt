@@ -80,7 +80,8 @@ class DeckSyncManagerTest {
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
             cardRepository = fakeCardRepository,
-            commentRepository = fakeCommentRepository
+            commentRepository = fakeCommentRepository,
+            signOutGuard = SignOutGuard()
         )
     }
     
@@ -685,7 +686,7 @@ class FakeMainCardRepository : CardRepository {
     val discardedPendingAssigns = mutableListOf<Pair<Int, String>>()
     override suspend fun getPendingAssignUsers(): List<AssignedUser> = pendingAssignUsers.toList()
     override suspend fun getPendingUnassignUsers(): List<AssignedUser> = emptyList()
-    override fun observePendingAssignUsers(): Flow<List<AssignedUser>> = flowOf(emptyList())
+    override fun observePendingAssignUsers(): Flow<List<AssignedUser>> = flowOf(pendingAssignUsers.toList())
     override fun observePendingUnassignUsers(): Flow<List<AssignedUser>> = flowOf(emptyList())
     override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {}
     override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {}
@@ -718,7 +719,7 @@ class FakeMainCommentRepository : CommentRepository {
     override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
     override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 }

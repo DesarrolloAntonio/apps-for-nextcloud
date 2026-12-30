@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepo
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
 import com.desarrollodroide.nextcloudapps.e2e.deck.E2ETestConfig
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -75,7 +76,11 @@ class AccountSwitchE2ETest {
 
     @Test
     fun anotherAccountFindsNothing() = runBlocking {
-        session.startSession(accountB).getOrThrow()
+        val asked = session.startSession(accountB).exceptionOrNull() as? UnsentChangesException
+        assertEquals("nothing is deleted without asking", 2, asked?.count)
+        assertEquals(2, pendingOf(accountA))
+
+        session.startSession(accountB, discardUnsentChanges = true).getOrThrow()
 
         assertEquals("the changes of A would go up to the account of B", 0, pendingOf(accountB))
         assertTrue(boards.observeBoards(accountB).first().isEmpty())

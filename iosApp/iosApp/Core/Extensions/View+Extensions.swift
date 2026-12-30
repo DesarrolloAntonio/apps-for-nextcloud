@@ -45,6 +45,7 @@ extension View {
     func deleteConfirmation<Item>(
         _ title: String,
         item: Binding<Item?>,
+        identifier: String = "",
         message: @escaping (Item) -> String,
         onDelete: @escaping (Item) -> Void
     ) -> some View {
@@ -57,9 +58,22 @@ extension View {
         return alert(title, isPresented: isPresented, presenting: item.wrappedValue) { waiting in
             Button("Cancel", role: .cancel) { }
             Button("Delete", role: .destructive) { onDelete(waiting) }
+                .accessibilityIdentifier(identifier)
         } message: { waiting in
             Text(message(waiting))
         }
+    }
+}
+
+// MARK: - Colors to choose from
+
+extension View {
+    /// For a circle of color that is chosen with a tap gesture. To VoiceOver it is a button, with the name the system
+    /// gives to that color in the language of the device.
+    func colorChoiceAccessibility(_ color: Color, isSelected: Bool) -> some View {
+        accessibilityElement()
+            .accessibilityLabel(UIColor(color).accessibilityName)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

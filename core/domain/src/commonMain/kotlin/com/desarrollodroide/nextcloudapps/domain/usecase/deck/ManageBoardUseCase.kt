@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -55,7 +56,7 @@ class ManageBoardUseCase(
     private val syncMutex = Mutex()
 
     private suspend fun downloadAndMerge(account: NextcloudAccount): Result<Unit> {
-        return runCatching {
+        return suspendRunCatching {
             val pending = syncManager.getPendingSyncCount()
 
             if (pending > 0) {

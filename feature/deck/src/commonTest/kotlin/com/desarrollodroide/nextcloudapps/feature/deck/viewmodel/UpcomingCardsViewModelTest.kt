@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -16,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -23,6 +25,8 @@ import kotlin.test.assertTrue
 class UpcomingCardsViewModelTest {
 
     private lateinit var cardRepo: FakeCardRepository
+    private lateinit var authRepo: FakeAuthRepository
+    private lateinit var stackRepo: FakeStackRepository
     private lateinit var useCase: GetUpcomingCardsUseCase
     private lateinit var viewModel: UpcomingCardsViewModel
 
@@ -34,12 +38,12 @@ class UpcomingCardsViewModelTest {
         // The ViewModel also takes three dependencies for the card menu and the cold load. Here they
         // are empty fakes: this test looks at the sections and the grouping by date, not at the
         // menu actions.
-        val authRepo = FakeAuthRepository()
+        authRepo = FakeAuthRepository()
         val boardRepo = FakeBoardRepository()
-        val stackRepo = FakeStackRepository()
+        stackRepo = FakeStackRepository()
         viewModel = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
+            sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         )
@@ -178,7 +182,7 @@ class UpcomingCardsViewModelTest {
         val boardRepo = FakeBoardRepository()
         fun newViewModel() = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
+            sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, FakeStackRepository()),
             settingsRepository = settings
@@ -230,6 +234,33 @@ class UpcomingCardsViewModelTest {
         assertEquals(42, result)
     }
 
+    // MARK: - Lists of another board, for the move and copy dialog
+
+    @Test
+    fun `assigning a card to me sends the id of the server and not what I sign in with`() = runTest {
+        authRepo.setSessionState(testAccount(username = "ana@example.com").copy(userId = "ana"))
+
+        viewModel.assignToMe(testCard(id = 1))
+        viewModel.unassignMyself(testCard(id = 1))
+
+        assertEquals(listOf("+ana", "-ana"), cardRepo.assignments)
+    }
+
+    @Test
+    fun `choosing another board while the lists arrive is not a failure`() = runTest {
+        authRepo.currentSession = testAccount()
+        stackRepo.getStacksGate[2] = CompletableDeferred()
+
+        runWithSubscription {
+            val lists = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.getStacksForBoard(2) }
+            assertEquals(listOf(2), stackRepo.getStacksCalls.toList(), "it is waiting for them")
+            lists.cancel()
+            testScheduler.advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.actionError)
+        }
+    }
+
     // MARK: - Reactive updates
 
     @Test
@@ -256,7 +287,7 @@ class UpcomingCardsViewModelTest {
         val stackRepo = FakeStackRepository()
         val vm = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
+            sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         )

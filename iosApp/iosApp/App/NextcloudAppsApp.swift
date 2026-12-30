@@ -17,7 +17,9 @@ struct NextcloudAppsApp: App {
         #endif
 
         // Initialize Koin when app starts
-        KoinInitKt.doInitKoin(forgetShareDestinations: { ShareStore.forgetAccount() })
+        KoinInitKt.doInitKoin(
+            forgetShareDestinations: { ShareStore.forgetAccount() }, offlineMaps: MapLibreOfflineMaps()
+        )
 
         // Upload of whatever was left without network, in the background. Apple requires registering it
         // before the end of launch; see PendingSyncCoordinator.
@@ -55,11 +57,11 @@ struct NextcloudAppsApp: App {
                 .environment(\.appAccent, themeManager.accentColor)
         }
         // What was left without network uploads when returning to the foreground, without opening each
-        // section; on going to the background with something pending, iOS is asked to try it with network.
+        // section, and also on leaving the app.
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: PendingSyncCoordinator.syncNow()
-            case .background: PendingSyncCoordinator.scheduleIfPending()
+            case .background: PendingSyncCoordinator.uploadOnLeaving()
             default: break
             }
         }

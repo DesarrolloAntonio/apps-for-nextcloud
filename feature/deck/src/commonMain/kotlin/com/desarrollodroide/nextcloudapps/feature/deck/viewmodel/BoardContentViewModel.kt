@@ -40,7 +40,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -132,7 +131,6 @@ class BoardContentViewModel(
     }
 
     private fun showError(error: Throwable, failure: UiMessage) {
-        if (error is CancellationException) return
         logger.w(error) { failure.name }
         _error.value = error.uiText(failure)
     }
@@ -345,9 +343,6 @@ class BoardContentViewModel(
 
                     // SECOND: Fetch from API to get latest data (stacks will update reactively)
                     val loaded = loadBoardUseCase(boardId)
-                    // The repositories return the cancellation as one more failure. If another board has been
-                    // opened meanwhile, nothing of this one may be shown.
-                    ensureActive()
                     loaded.onFailure { error ->
                         // It only fails when there is NOTHING of the board locally: it has to be said, or its
                         // lists would look empty.
@@ -606,12 +601,12 @@ class BoardContentViewModel(
     }
 
     fun assignCurrentUserToCard(cardId: Int, stackId: Int) = write(UiMessage.CARD_NOT_ASSIGNED) { account, boardId ->
-        manageCardsUseCase.assignUser(account, boardId, stackId, cardId, account.username)
+        manageCardsUseCase.assignUser(account, boardId, stackId, cardId, account.uid)
     }
 
     fun unassignCurrentUserFromCard(cardId: Int, stackId: Int) =
         write(UiMessage.CARD_NOT_UNASSIGNED) { account, boardId ->
-            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, account.username)
+            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, account.uid)
         }
 
     fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) =
@@ -715,8 +710,6 @@ class BoardContentViewModel(
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
             .onFailure { e ->
-                // Another board was chosen before the lists arrived.
-                if (e is CancellationException) return@onFailure
                 // Never the bare reason: `BOARD_NOT_DOWNLOADED` alone says that the board on screen is missing.
                 _error.value = UiMessage.LISTS_OF_BOARD_NOT_LOADED.because(e)
             }
@@ -812,13 +805,18 @@ class BoardContentViewModel(
     suspend fun getAttachments(cardId: Int, stackId: Int): Result<List<Attachment>> =
         cardRequests.attachments(cardId, stackId)
 
-    /** Uploads a file as a card attachment. */
+    /**
+     * Uploads a file as a card attachment.
+     *
+     * @param boardId the one of the card, which may not be the one that is open any more.
+     */
     suspend fun uploadAttachment(
+        boardId: Int,
         cardId: Int,
         stackId: Int,
         fileName: String,
         fileData: ByteArray
-    ): Result<Attachment> = cardRequests.uploadAttachment(cardId, stackId, fileName, fileData)
+    ): Result<Attachment> = cardRequests.uploadAttachment(boardId, cardId, stackId, fileName, fileData)
 
     suspend fun deleteAttachment(
         cardId: Int,

@@ -71,6 +71,11 @@ struct NotesSidebarListView: View {
                         .padding(.bottom, 14)
                     }
 
+                    // On this screen the list, which says it too, is one tap away.
+                    if viewModel.phase == .failed {
+                        AppEmptyStateView.loadFailed(viewModel.uiState.error) { Task { await viewModel.refresh() } }
+                    }
+
                     // Same as on iPad: the guard also looks at notes without a category, or those notes
                     // get no entry of their own.
                     if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {

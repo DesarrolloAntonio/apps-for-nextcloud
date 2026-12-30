@@ -70,6 +70,16 @@ struct LoginView: View {
         } message: {
             Text(viewModel.error ?? String(localized: "Unknown error"))
         }
+        .alert("Changes not uploaded", isPresented: Binding(
+            get: { viewModel.changesToLose != nil },
+            // The buttons already answer, and Kotlin takes the question away.
+            set: { _ in }
+        )) {
+            Button("Delete and sign in", role: .destructive) { viewModel.answerChangesToLose(isLosingThem: true) }
+            Button("Cancel", role: .cancel) { viewModel.answerChangesToLose(isLosingThem: false) }
+        } message: {
+            Text(viewModel.changesToLose ?? "")
+        }
         // Note: Login success is auto-detected by AuthManager via LoginUiState watcher
     }
 
@@ -90,8 +100,9 @@ struct LoginView: View {
                     .tracking(-1.1)
                     .foregroundStyle(s.label)
 
-                Text("Deck · Bookmarks · News · Notes")
+                Text("Deck · Bookmarks · News · Notes · Tasks · Tripbook")
                     .font(.system(size: 15))
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(s.secondary)
             }
         }
@@ -525,6 +536,8 @@ class LoginViewModelWrapper: ObservableObject {
     /// does not block the login. Kotlin decides it (`isInsecurePublicServer`) so that Android and
     /// iOS warn in exactly the same cases.
     @Published var insecureConnectionWarning: Bool = false
+    /// What signing in with this account would delete. Kotlin waits for the answer.
+    @Published var changesToLose: String?
     @Published var usernameError: String?
     @Published var passwordError: String?
     @Published var isLoading: Bool = false
@@ -532,6 +545,8 @@ class LoginViewModelWrapper: ObservableObject {
     @Published var showError: Bool = false
     @Published var webViewURL: WebViewURL?  // For sheet(item:) presentation
 
+    /// The question of `changesToLose`, until the login page has closed.
+    private var questionAfterBrowser: String?
     /// The login page is open and Kotlin is waiting for it.
     private var isWaitingForBrowser = false
     /// The last manual login state that came from Kotlin. See `handleManualLoginState`.
@@ -632,6 +647,15 @@ class LoginViewModelWrapper: ObservableObject {
         }
         urlError = state.urlError
         insecureConnectionWarning = state.insecureConnectionWarning
+        let question = state.changesToLose?.localized
+        if question != nil && webViewURL != nil {
+            // An alert that comes while a sheet is closing is not shown, and Kotlin would wait for ever.
+            questionAfterBrowser = question
+            webViewURL = nil
+        } else {
+            questionAfterBrowser = nil
+            changesToLose = question
+        }
         if state.isPolling {
             isLoading = true
         }
@@ -737,8 +761,18 @@ class LoginViewModelWrapper: ObservableObject {
 
     /// The login page has been closed. If it closed because the login ended, well or badly, there is nothing to cancel.
     func browserLoginClosed() {
+        if let question = questionAfterBrowser {
+            questionAfterBrowser = nil
+            changesToLose = question
+            return
+        }
         guard isWaitingForBrowser else { return }
         viewModel.cancelPolling()
+    }
+
+    func answerChangesToLose(isLosingThem: Bool) {
+        changesToLose = nil
+        viewModel.answerChangesToLose(isLosingThem: isLosingThem)
     }
 
     func clearError() {

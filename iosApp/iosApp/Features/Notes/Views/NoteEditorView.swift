@@ -217,10 +217,7 @@ struct NoteEditorView: View {
                 }
                 // Nextcloud Notes derives the title from the first line, so a note with only a body can be saved. It
                 // is only blocked if there is NOTHING to save, which is also what the server rejects.
-                .disabled(
-                    viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                    viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
+                .disabled(viewModel.isDraftBlank)
             }
         } else if let note = viewModel.selectedNote {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -299,16 +296,20 @@ private extension String {
             with: "<blockquote>$1</blockquote>",
             options: .regularExpression
         )
-        // Bold + italic
-        html = html.replacingOccurrences(of: "\\*\\*([^*]+)\\*\\*", with: "<strong>$1</strong>", options: .regularExpression)
-        html = html.replacingOccurrences(of: "\\*([^*]+)\\*",       with: "<em>$1</em>",         options: .regularExpression)
-        // Inline code
-        html = html.replacingOccurrences(of: "`([^`]+)`", with: "<code>$1</code>", options: .regularExpression)
+        // The lists go before bold and italic, which are also written with `*`: the italic rule would take the mark of
+        // one item and the mark of the next for a pair.
+        //
         // Task list items (must run before the generic bullet rule — they also start with "-")
         html = html.replacingOccurrences(of: "(?m)^[-*] \\[[xX]\\] (.+)$", with: "☑︎ $1", options: .regularExpression)
         html = html.replacingOccurrences(of: "(?m)^[-*] \\[ \\] (.+)$", with: "☐ $1", options: .regularExpression)
         // Unordered list items → bullet glyph (good enough for an inline preview)
         html = html.replacingOccurrences(of: "(?m)^[-*] (.+)$", with: "• $1", options: .regularExpression)
+        // Bold + italic + strikethrough. The last two stay in their line.
+        html = html.replacingOccurrences(of: "\\*\\*([^*]+)\\*\\*", with: "<strong>$1</strong>", options: .regularExpression)
+        html = html.replacingOccurrences(of: "\\*([^*\\n]+)\\*",     with: "<em>$1</em>",         options: .regularExpression)
+        html = html.replacingOccurrences(of: "~~([^~\\n]+)~~",       with: "<s>$1</s>",           options: .regularExpression)
+        // Inline code
+        html = html.replacingOccurrences(of: "`([^`]+)`", with: "<code>$1</code>", options: .regularExpression)
         // Links
         html = html.replacingOccurrences(of: "\\[([^\\]]+)\\]\\(([^)]+)\\)", with: "<a href=\"$2\">$1</a>", options: .regularExpression)
         // Newlines → <br>

@@ -1,11 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,17 +23,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import com.desarrollodroide.nextcloudapps.deck.R
-import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 /**
  * Floating action bar of the board.
@@ -124,7 +125,6 @@ fun BoardActionToolbar(
     }
 }
 
-
 @Composable
 private fun ToolbarAction(
     icon: ImageVector,
@@ -145,54 +145,34 @@ private fun ToolbarAction(
 /**
  * The board members, stacked, in the top bar.
  *
- * They come from `Board.users`, which already arrives with the board. There is no photo: Deck
- * returns `displayName` and `uid`, so the initial is drawn. At most [max] are shown and the rest
- * go in a "+N", because on a heavily shared board the row of avatars would eat the title width.
+ * They come from `Board.users`, which already arrives with the board. There is no photo: Deck returns the name and the
+ * `uid`, so the initial is drawn. At most [max] are shown and the rest go in a "+N", because on a heavily shared board
+ * the row of avatars would eat the title width.
  */
 @Composable
-fun BoardMemberAvatars(
-    names: List<String>,
-    modifier: Modifier = Modifier,
-    max: Int = 3,
-    /**
-     * The uid of each name, to draw each person in THEIR color (`userColorHex`), the same one used for their cards,
-     * their comments and on iOS.
-     */
-    uids: List<String> = names,
-) {
-    if (names.isEmpty()) return
-    val shown = names.take(max)
-    val rest = names.size - shown.size
+fun BoardMemberAvatars(members: List<Owner>, modifier: Modifier = Modifier, max: Int = 3) {
+    if (members.isEmpty()) return
+    val shown = members.take(max)
+    val rest = members.size - shown.size
+    val ring = MaterialTheme.colorScheme.surface
 
     Row(modifier = modifier) {
-        shown.forEachIndexed { index, name ->
-            Box(
-                modifier = Modifier
-                    .then(if (index == 0) Modifier else Modifier.padding(start = 0.dp))
-                    .offset(x = (-9 * index).dp)
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(2.dp)
-                    .clip(CircleShape)
-                    .background(Color(("FF" + userColorHex(uids.getOrElse(index) { name })).toLong(16))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = name.take(1).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                )
-            }
+        shown.forEachIndexed { index, member ->
+            UserAvatar(
+                uid = member.uid,
+                name = member.displayname,
+                size = 28.dp,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.offset(x = (-9 * index).dp).avatarRing(ring, 2.dp)
+            )
         }
         if (rest > 0) {
             Box(
                 modifier = Modifier
                     .offset(x = (-9 * shown.size).dp)
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(2.dp)
+                    .avatarRing(ring, 2.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
@@ -205,4 +185,24 @@ fun BoardMemberAvatars(
             }
         }
     }
+}
+
+@ThemePreviews
+@Composable
+private fun BoardActionToolbarPreview() {
+    AppTheme {
+        BoardActionToolbar(
+            onSearchClick = {},
+            onFilterClick = {},
+            activeFiltersCount = 2,
+            onAddClick = {},
+            onDetailsClick = {}
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BoardMemberAvatarsPreview() {
+    AppTheme { BoardMemberAvatars(DeckPreviewData.owners + DeckPreviewData.owners, Modifier.padding(16.dp)) }
 }

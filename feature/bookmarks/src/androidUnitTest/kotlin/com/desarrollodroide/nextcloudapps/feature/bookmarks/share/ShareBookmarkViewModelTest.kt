@@ -6,8 +6,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFolders
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.FakeAuthRepository
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.FakeBookmarksRepository
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.MinimalFakeBoardRepository
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.MinimalFakeNewsRepository
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testBookmark
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testFolder
@@ -87,7 +85,7 @@ class ShareBookmarkViewModelTest {
         lastFolderId: Int? = null
     ) = ShareBookmarkViewModel(
         sharedLink = sharedLink,
-        sessionUseCase = SessionUseCase(authRepo, MinimalFakeBoardRepository(), MinimalFakeNewsRepository()),
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList()),
         manageBookmarks = ManageBookmarksUseCase(bookmarksRepo),
         manageFolders = ManageFoldersUseCase(bookmarksRepo),
         getBookmarks = GetBookmarksUseCase(bookmarksRepo),
@@ -122,6 +120,14 @@ class ShareBookmarkViewModelTest {
         assertEquals("https://example.com/article", ready.url)
         assertEquals("An article", ready.title)
         assertEquals("", createViewModel(sharedLink = link.copy(title = null)).ready().title)
+    }
+
+    @Test
+    fun `whoever signs in with their email is offered their folders`() = runTest {
+        authRepo.currentSession = testAccount(username = "test@example.com").copy(userId = "testuser")
+        seedFolders(listOf(testFolder(id = 1, userId = "testuser"), testFolder(id = 7, userId = "bob")))
+
+        assertEquals(listOf(1), createViewModel().ready().folders.map { it.id })
     }
 
     @Test

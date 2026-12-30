@@ -1,12 +1,18 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 
-import androidx.compose.foundation.layout.*
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -14,17 +20,27 @@ import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
-import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 
-enum class BoardMenuAction {
-    Details,
-    ShowDetails,
-    Edit,
-    Clone,
-    Archive,
-    Unarchive,
-    Delete
+/** The entries of the menu of a board, in the order they are drawn. */
+enum class BoardMenuAction(@param:StringRes internal val label: Int, internal val icon: ImageVector) {
+    Details(R.string.deck_open_board, Icons.AutoMirrored.Outlined.OpenInNew),
+    ShowDetails(R.string.deck_show_details, Icons.Outlined.Info),
+    Edit(R.string.deck_edit_board, Icons.Outlined.Edit),
+    Clone(R.string.deck_clone_board, Icons.Outlined.ContentCopy),
+    Archive(R.string.deck_archive_board, Icons.Outlined.Archive),
+    Unarchive(R.string.deck_unarchive_board, Icons.Outlined.Unarchive),
+
+    /** It is not said to be permanent: the server keeps the board for a while. */
+    Delete(R.string.deck_delete_board, Icons.Outlined.Delete)
 }
+
+private val forActiveBoards = BoardMenuAction.entries - BoardMenuAction.Unarchive
+
+/** An archived one has to be brought back before changing it. */
+private val forArchivedBoards =
+    BoardMenuAction.entries - setOf(BoardMenuAction.Edit, BoardMenuAction.Clone, BoardMenuAction.Archive)
 
 @Composable
 fun BoardDropdownMenu(
@@ -33,148 +49,48 @@ fun BoardDropdownMenu(
     onMenuAction: (BoardMenuAction) -> Unit,
     isArchived: Boolean = false
 ) {
-    AppDropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss
-    ) {
-        val menuItems = getMenuItems(isArchived = isArchived)
-        menuItems.forEach { item ->
-            MenuItemContent(
-                item = item,
-                onClick = {
-                    onDismiss()
-                    onMenuAction(item.action)
-                }
-            )
-        }
+    AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        MenuItems(
+            isArchived = isArchived,
+            onMenuAction = { action ->
+                onDismiss()
+                onMenuAction(action)
+            }
+        )
+    }
+}
+
+@Composable
+private fun MenuItems(isArchived: Boolean, onMenuAction: (BoardMenuAction) -> Unit) {
+    (if (isArchived) forArchivedBoards else forActiveBoards).forEach { action ->
+        AppDropdownMenuItem(
+            text = stringResource(action.label),
+            icon = action.icon,
+            accent = action.accent,
+            isDestructive = action == BoardMenuAction.Delete,
+            onClick = { onMenuAction(action) }
+        )
     }
 }
 
-@Composable
-private fun MenuItemContent(
-    item: MenuItem,
-    onClick: () -> Unit
-) {
-    AppDropdownMenuItem(
-        text = item.text,
-        icon = item.icon,
-        accent = item.iconBackgroundColor,
-        isDestructive = item.isDestructive,
-        badge = item.badge,
-        onClick = onClick
-    )
-}
-
-// Menu configuration
-private data class MenuItem(
-    val text: String,
-    val icon: ImageVector,
-    val iconBackgroundColor: Color,
-    val action: BoardMenuAction,
-    val isDestructive: Boolean = false,
-    val badge: String? = null
-)
-
-@Composable
-private fun getMenuItems(
-    isArchived: Boolean
-): List<MenuItem> = if (isArchived) {
-    // Simplified menu for archived boards
-    listOf(
-        MenuItem(
-            text = stringResource(R.string.deck_open_board),
-            icon = Icons.AutoMirrored.Outlined.OpenInNew,
-            iconBackgroundColor = MaterialTheme.colorScheme.primary,
-            action = BoardMenuAction.Details
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_show_details),
-            icon = Icons.Outlined.Info,
-            iconBackgroundColor = AppMenuAccent.Grey,
-            action = BoardMenuAction.ShowDetails
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_unarchive_board),
-            icon = Icons.Outlined.Unarchive,
-            iconBackgroundColor = AppMenuAccent.Green,
-            action = BoardMenuAction.Unarchive
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_delete_board),
-            icon = Icons.Outlined.Delete,
-            iconBackgroundColor = MaterialTheme.colorScheme.error,
-            action = BoardMenuAction.Delete,
-            isDestructive = true,
-            badge = null // not permanent (the web restores it)
-        )
-    )
-} else {
-    // Full menu for active boards
-    listOf(
-        MenuItem(
-            text = stringResource(R.string.deck_open_board),
-            icon = Icons.AutoMirrored.Outlined.OpenInNew,
-            iconBackgroundColor = MaterialTheme.colorScheme.primary,
-            action = BoardMenuAction.Details
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_show_details),
-            icon = Icons.Outlined.Info,
-            iconBackgroundColor = AppMenuAccent.Grey,
-            action = BoardMenuAction.ShowDetails
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_edit_board),
-            icon = Icons.Outlined.Edit,
-            iconBackgroundColor = AppMenuAccent.Green,
-            action = BoardMenuAction.Edit
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_clone_board),
-            icon = Icons.Outlined.ContentCopy,
-            iconBackgroundColor = AppMenuAccent.Blue,
-            action = BoardMenuAction.Clone
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_archive_board),
-            icon = Icons.Outlined.Archive,
-            iconBackgroundColor = AppMenuAccent.Orange,
-            action = BoardMenuAction.Archive
-        ),
-        MenuItem(
-            text = stringResource(R.string.deck_delete_board),
-            icon = Icons.Outlined.Delete,
-            iconBackgroundColor = MaterialTheme.colorScheme.error,
-            action = BoardMenuAction.Delete,
-            isDestructive = true,
-            badge = null // not permanent (the web restores it)
-        )
-    )
-}
-
-
-@Preview
-@Composable
-fun BoardDropdownMenuPreview() {
-    MaterialTheme {
-            BoardDropdownMenu(
-                expanded = true,
-                onDismiss = {},
-                onMenuAction = {},
-                isArchived = false
-            )
-        }
-}
-
-@Preview
-@Composable
-fun BoardDropdownMenuArchivedPreview() {
-    MaterialTheme {
-        BoardDropdownMenu(
-            expanded = true,
-            onDismiss = {},
-            onMenuAction = {},
-            isArchived = true
-        )
+private val BoardMenuAction.accent: Color
+    @Composable get() = when (this) {
+        BoardMenuAction.Details -> MaterialTheme.colorScheme.primary
+        BoardMenuAction.ShowDetails -> AppMenuAccent.Grey
+        BoardMenuAction.Edit, BoardMenuAction.Unarchive -> AppMenuAccent.Green
+        BoardMenuAction.Clone -> AppMenuAccent.Blue
+        BoardMenuAction.Archive -> AppMenuAccent.Orange
+        BoardMenuAction.Delete -> MaterialTheme.colorScheme.error
     }
+
+@ThemePreviews
+@Composable
+private fun BoardMenuPreview() {
+    AppTheme { Surface { Column { MenuItems(isArchived = false, onMenuAction = {}) } } }
+}
+
+@ThemePreviews
+@Composable
+private fun BoardMenuArchivedPreview() {
+    AppTheme { Surface { Column { MenuItems(isArchived = true, onMenuAction = {}) } } }
 }

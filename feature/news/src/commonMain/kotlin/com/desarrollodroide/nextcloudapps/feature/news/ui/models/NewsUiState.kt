@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.says
 import com.desarrollodroide.nextcloudapps.model.text.text
 
 data class NewsUiState(
@@ -68,6 +69,10 @@ data class NewsUiState(
     val notice: UiText?
         get() = error ?: UiMessage.SHOWING_SAVED_ARTICLES.text().takeIf { showingSavedArticles }
 
+    /** There is nothing to show because the server does not have the app. */
+    val isAppMissing: Boolean
+        get() = feeds.isEmpty() && items.isEmpty() && error.says(UiMessage.APP_NOT_ON_SERVER)
+
     /** Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display. */
     val visibleFolders: List<NewsFolder> by lazy {
         if (!settings.hideEmptyFolders) folders
@@ -76,6 +81,90 @@ data class NewsUiState(
             folders.filter { folder -> (feedsByFolder[folder.id] ?: emptyList()).isNotEmpty() }
         }
     }
+
+    /** The feeds outside any folder, which the sidebar has below the folders. */
+    val looseFeeds: List<NewsFeed> get() = feeds.filter { it.isLoose }
+
+    /** The feeds as the sidebar has them from top to bottom. */
+    val feedsInSidebarOrder: List<NewsFeed> get() = feeds.inSidebarOrder(visibleFolders)
+
+    /** Where the arrow up of the open feed goes, or null if there is nothing to read above. */
+    val previousFeed: NewsFeed? get() = selectedFeed?.let { feedsInSidebarOrder.neighbourOf(it.id, step = -1) }
+
+    /** Where the arrow down of the open feed goes, or null if there is nothing to read below. */
+    val nextFeed: NewsFeed? get() = selectedFeed?.let { feedsInSidebarOrder.neighbourOf(it.id, step = 1) }
+
+    /** The list is the one of the whole account, and not the one of a feed or a folder. */
+    val isWholeAccount: Boolean get() = selectedFeed == null && selectedFolder == null
+
+    /**
+     * The filter that the list has on.
+     *
+     * The one of the whole account is [currentFilter]. A feed or a folder arrive whole, and it is the screen that keeps
+     * their filter, [localFilter].
+     */
+    fun activeFilter(localFilter: NewsFilter): NewsFilter = if (isWholeAccount) currentFilter else localFilter
+
+    /**
+     * The articles as the list draws them, in the order of the settings.
+     *
+     * The ones of the whole account are already filtered, with what has just been read among them. They are not
+     * filtered again, or that would go.
+     *
+     * @param kept what stays in the list of a feed or a folder without passing [localFilter]: see [idsToKeep].
+     */
+    fun listedItems(localFilter: NewsFilter, kept: Set<Long>): List<NewsItem> =
+        (if (isWholeAccount) items else items.passing(localFilter, kept)).inOrder(settings.sortOption)
+
+    /**
+     * What will have to stay in the list of a feed or a folder even if it stops passing [localFilter], or the list
+     * would shrink under the finger on reading: whatever passes it now, and what was [kept] already.
+     *
+     * It has to be asked each time the articles change. On refreshing, on changing the filter and on going somewhere
+     * else it starts again, with nothing kept.
+     */
+    fun idsToKeep(localFilter: NewsFilter, kept: Set<Long>): Set<Long> =
+        if (isWholeAccount || localFilter == NewsFilter.ALL) {
+            emptySet()
+        } else {
+            items.passing(localFilter).mapTo(kept.toMutableSet()) { it.id }
+        }
+
+    /** How many articles there are to read where the list is, whatever its filter. */
+    val unreadInList: Int get() = if (isWholeAccount) totalUnreadCount else items.count { it.unread }
+
+    /** How many starred articles there are where the list is, whatever its filter. */
+    val starredInList: Int get() = if (isWholeAccount) totalStarredCount else items.count { it.starred }
+
+    /** How far "Mark all as read" reaches from here. The narrowest first: a search inside a feed is not the feed. */
+    val markAllScope: MarkAllScope
+        get() = when {
+            searchQuery.isNotBlank() -> MarkAllScope.SEARCH
+            currentFilter == NewsFilter.STARRED -> MarkAllScope.STARRED
+            selectedFeed != null -> MarkAllScope.FEED
+            selectedFolder != null -> MarkAllScope.FOLDER
+            else -> MarkAllScope.ACCOUNT
+        }
+
+    /**
+     * What "Mark all as read" asks the ViewModel for, which is what [markAllScope] says. Null if there is no article.
+     *
+     * A feed, a folder and the account are marked up to the newest article that has arrived: the ones that the server
+     * gets in the meantime have not been seen.
+     */
+    fun markAllRead(): NewsUiAction? {
+        val newestId = items.maxOfOrNull { it.id } ?: return null
+        return when (markAllScope) {
+            MarkAllScope.SEARCH, MarkAllScope.STARRED ->
+                NewsUiAction.MarkItemsRead(items.filter { it.unread }.map { it.id })
+            MarkAllScope.FEED -> selectedFeed?.let { NewsUiAction.MarkFeedRead(it.id, newestId) }
+            MarkAllScope.FOLDER -> selectedFolder?.let { NewsUiAction.MarkFolderRead(it.id, newestId) }
+            MarkAllScope.ACCOUNT -> NewsUiAction.MarkAllRead(newestId)
+        }
+    }
+
+    /** What the row of [item] says apart from its title. Swift reaches [ArticlePreview] through here. */
+    fun previewOf(item: NewsItem): ArticlePreview = ArticlePreview(item)
 }
 
 enum class NewsFilter {

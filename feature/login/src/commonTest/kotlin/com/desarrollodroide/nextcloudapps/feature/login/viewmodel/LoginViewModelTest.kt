@@ -3,12 +3,14 @@ package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,6 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -31,8 +34,6 @@ import kotlinx.coroutines.test.setMain
 class LoginViewModelTest {
 
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var loginUseCase: LoginUseCase
     private lateinit var sessionUseCase: SessionUseCase
 
@@ -40,10 +41,9 @@ class LoginViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
-        newsRepo = MinimalFakeNewsRepository()
         loginUseCase = LoginUseCase(authRepo)
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        sessionUseCase =
+            SessionUseCase(authRepo, offlineModules = listOf(FakeOfflineModule { unsent }), clearWebViewCookies = {})
     }
 
     @AfterTest
@@ -143,6 +143,56 @@ class LoginViewModelTest {
         assertTrue(state is LoginUiState.Error, "the login cannot be accepted without a session")
     }
 
+    // ── What another account has not uploaded ──
+
+    private var unsent = 0
+
+    private fun signInWithChangesOfAnother(): LoginViewModel {
+        authRepo.currentSession = null
+        authRepo.localDataOwner = testAccount(username = "antonio").copy(serverUrl = "https://cloud.example.com")
+        unsent = 2
+        return createViewModel().apply {
+            updateServerUrl("https://cloud.example.com")
+            updateManualUsername("user")
+            updateManualPassword("pass")
+            performManualLogin()
+        }
+    }
+
+    @Test
+    fun `it says what would be lost and whose it is before signing in`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        assertEquals(
+            UiMessage.LOGIN_LOSES_CHANGES.count(2, "antonio@cloud.example.com"),
+            viewModel.loginFormState.value.changesToLose
+        )
+        assertEquals(0, authRepo.saveSessionCalls.size)
+    }
+
+    @Test
+    fun `cancelling keeps everything and stays in the login`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        viewModel.answerChangesToLose(isLosingThem = false)
+
+        assertNull(viewModel.loginFormState.value.changesToLose)
+        assertIs<LoginUiState.Empty>(viewModel.uiState.value)
+        assertEquals(0, authRepo.saveSessionCalls.size)
+        assertEquals("antonio", authRepo.localDataOwner?.username)
+    }
+
+    @Test
+    fun `going on signs in`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        viewModel.answerChangesToLose(isLosingThem = true)
+
+        assertNull(viewModel.loginFormState.value.changesToLose)
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals(1, authRepo.saveSessionCalls.size)
+    }
+
     @Test
     fun `with the session saved the login does succeed`() = runTest {
         // The positive counterpart: without it, the test above would pass even if the login were
@@ -214,6 +264,38 @@ class LoginViewModelTest {
         viewModel.updateServerUrl("not a url")
 
         assertTrue(viewModel.loginFormState.value.urlError)
+    }
+
+    // The answer about an address arrives when another one is already typed, in the pause before that one is checked.
+
+    private fun validationOf(viewModel: LoginViewModel) = viewModel.loginFormState.value.serverValidation
+
+    @Test
+    fun `the answer about the previous address is not shown with the new one`() = runTest {
+        authRepo.validateServerGate = CompletableDeferred()
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://old.example.com")
+        advanceTimeBy(1_000)
+        assertEquals(ServerValidationUiState.Checking, validationOf(viewModel))
+
+        viewModel.updateServerUrl("https://new.example.com")
+        authRepo.validateServerGate?.complete(Unit)
+        advanceTimeBy(100)
+
+        assertEquals(ServerValidationUiState.Idle, validationOf(viewModel))
+    }
+
+    @Test
+    fun `the new address gets its own answer`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://old.example.com")
+        advanceTimeBy(1_000)
+
+        viewModel.updateServerUrl("https://new.example.com")
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf("https://old.example.com", "https://new.example.com"), authRepo.validateServerCalls)
+        assertEquals(ServerValidationUiState.Valid(version = "33.0.0"), validationOf(viewModel))
     }
 
     @Test

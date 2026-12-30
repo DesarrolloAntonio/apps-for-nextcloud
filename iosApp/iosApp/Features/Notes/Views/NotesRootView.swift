@@ -1,3 +1,4 @@
+import ComposeApp
 import SwiftUI
 
 /// Root view for Notes feature.
@@ -5,13 +6,22 @@ import SwiftUI
 /// horizontal size class. Mirrors DeckRootView / NewsRootView / BookmarksRootView.
 struct NotesRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @StateObject private var state = KotlinState(KoinIOSHelperKt.koinHelper.observeNotesUiState())
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        if isPadLayout(horizontalSizeClass) {
-            NotesSplitView(onDismiss: onDismiss)
-        } else {
-            NotesPhoneRootView()
+        AppOnServer(
+            app: .notes,
+            isMissing: state.uiState.isAppMissing,
+            isChecking: state.uiState.isLoading || state.uiState.isRefreshing,
+            onCheckAgain: { KoinHelper.shared.getNotesViewModel().refresh() },
+            onDismiss: isPadLayout(horizontalSizeClass) ? onDismiss : nil
+        ) {
+            if isPadLayout(horizontalSizeClass) {
+                NotesSplitView(onDismiss: onDismiss)
+            } else {
+                NotesPhoneRootView()
+            }
         }
     }
 }
@@ -40,6 +50,6 @@ private struct NotesPhoneRootView: View {
         // See `AppSnackbar`.
         .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
         // Once for the whole section: the list is pushed on top of the categories, and both would show it.
-        .errorAlert(error: $viewModel.error)
+        .errorAlert(viewModel.error) { viewModel.dismissError() }
     }
 }

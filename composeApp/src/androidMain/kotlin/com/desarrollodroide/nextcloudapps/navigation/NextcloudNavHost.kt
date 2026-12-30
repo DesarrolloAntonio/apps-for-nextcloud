@@ -19,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.desarrollodroide.nextcloudapps.R
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.CospendNavigator
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.CospendRoutes
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.cospendNavGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -43,6 +46,12 @@ import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesNavigator
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookNavigator
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookRoutes
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.tripbookNavGraph
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.TasksNavigator
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.TasksRoutes
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.tasksNavGraph
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsNavigator
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsRoutes
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.settingsNavGraph
@@ -119,6 +128,18 @@ fun NextcloudNavHost(
             navController.navigateOnce(NotesRoutes.GRAPH)
         }
 
+        override fun goToTripbook() {
+            navController.navigateOnce(TripbookRoutes.GRAPH)
+        }
+
+        override fun goToTasks() {
+            navController.navigateOnce(TasksRoutes.GRAPH)
+        }
+
+        override fun goToCospend() {
+            navController.navigateOnce(CospendRoutes.GRAPH)
+        }
+
         override fun goToSettings() {
             navController.navigateOnce(SettingsRoutes.SCREEN)
         }
@@ -168,6 +189,64 @@ fun NextcloudNavHost(
         }
     }
 
+    val tripbookNavigator = object : TripbookNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+
+        override fun openPlace(placeId: String) {
+            navController.navigateOnce(TripbookRoutes.place(placeId))
+        }
+
+        override fun backToMain() {
+            navController.popBackStack(TripbookRoutes.MAIN, inclusive = false)
+        }
+
+        override fun openPlaceForm(placeId: String?, fromStopId: String?) {
+            navController.navigateOnce(TripbookRoutes.placeForm(placeId, fromStopId))
+        }
+
+        override fun openTrip(tripId: String) {
+            navController.navigateOnce(TripbookRoutes.trip(tripId))
+        }
+
+        override fun openSettings() {
+            navController.navigateOnce(TripbookRoutes.SETTINGS)
+        }
+
+        override fun graphEntry() = navController.getBackStackEntry(TripbookRoutes.GRAPH)
+    }
+
+    val tasksNavigator = object : TasksNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+    }
+
+    val cospendNavigator = object : CospendNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+
+        override fun openProject(projectId: String) {
+            navController.navigateOnce(CospendRoutes.project(projectId))
+        }
+
+        override fun openBill(projectId: String, billId: Long) {
+            navController.navigateOnce(CospendRoutes.bill(projectId, billId))
+        }
+
+        override fun openBillForm(projectId: String, billId: Long?, copyOf: Long?) {
+            navController.navigateOnce(CospendRoutes.billForm(projectId, billId, copyOf))
+        }
+
+        override fun openBin(projectId: String) {
+            navController.navigateOnce(CospendRoutes.bin(projectId))
+        }
+
+        override fun graphEntry() = navController.getBackStackEntry(CospendRoutes.GRAPH)
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -199,6 +278,18 @@ fun NextcloudNavHost(
 
         notesNavGraph(
             navigator = notesNavigator
+        )
+
+        tripbookNavGraph(
+            navigator = tripbookNavigator
+        )
+
+        tasksNavGraph(
+            navigator = tasksNavigator
+        )
+
+        cospendNavGraph(
+            navigator = cospendNavigator
         )
     }
 

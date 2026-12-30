@@ -42,10 +42,8 @@ interface NewsFeedDao {
     suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>)
 
     /**
-     * Moves to the root the feeds of a folder that has just been deleted.
-     *
-     * The News server does not delete the feeds when their folder is deleted: it leaves them at the root.
-     * Pointing at a folder that does not exist, they would not be drawn anywhere.
+     * Moves to the root the feeds of a folder that is going to be deleted, as it has been done on the server.
+     * There, the ones that stay in a folder are deleted with it.
      *
      * The root is NULL and not 0: the column has a foreign key to `news_folders`, and no folder 0 exists.
      */

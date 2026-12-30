@@ -16,14 +16,14 @@ import io.ktor.client.HttpClient
 import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.ui.image.SizeCappedNetworkClient
 import com.desarrollodroide.nextcloudapps.navigation.NextcloudNavHost
-import com.desarrollodroide.nextcloudapps.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.theme.UserTheme
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 @Preview
 fun App() {
-    AppTheme {
+    UserTheme {
         val httpClient: HttpClient = koinInject()
 
         setSingletonImageLoaderFactory { context ->

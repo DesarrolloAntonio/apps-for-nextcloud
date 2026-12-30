@@ -44,10 +44,22 @@ class HtmlUtilsTest {
     }
 
     @Test
+    fun `the letters and signs that have a name`() {
+        fun assertReads(text: String, html: String) = assertEquals(text, HtmlUtils.decodeHtmlEntities(html))
+
+        assertReads("El Niño llegará a Perú", "El Ni&ntilde;o llegar&aacute; a Per&uacute;")
+        assertReads("Ñ É ü ß ÿ ¡ ¿", "&Ntilde; &Eacute; &uuml; &szlig; &yuml; &iexcl; &iquest;")
+        assertReads("“a” ‘b’ «c» – …", "&ldquo;a&rdquo; &lsquo;b&rsquo; &laquo;c&raquo; &ndash; &hellip;")
+        assertReads("5 € ™ Ω ♥", "5 &euro; &trade; &Omega; &hearts;")
+        assertReads("&nothing; stays", "&nothing; stays")
+    }
+
+    @Test
     fun `an escaped amp is not decoded twice`() {
         // `&amp;#39;` is the TEXT "&#39;", not a quote. Decoding `&amp;` first would turn it into
         // `&#39;` and the next pass would make it "'", losing the original.
         assertEquals("&#39;", HtmlUtils.decodeHtmlEntities("&amp;#39;"))
+        assertEquals("&eacute;", HtmlUtils.decodeHtmlEntities("&amp;eacute;"))
     }
 
     @Test

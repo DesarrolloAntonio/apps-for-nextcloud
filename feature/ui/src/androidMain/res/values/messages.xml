@@ -5,6 +5,7 @@
     <string name="message_unknown_error">unknown error</string>
     <string name="message_with_reason">%1$s: %2$s</string>
     <string name="message_server_answered">the server answered %1$s</string>
+    <string name="message_app_not_on_server">the app isn\'t on your server, or it is turned off</string>
     <string name="message_server_not_reached">The server can\'t be reached. Check your connection and try again.</string>
 
     <!-- Boards -->
@@ -24,6 +25,7 @@
     <string name="message_board_user_not_removed">Couldn\'t remove the user</string>
     <string name="message_board_permissions_not_updated">Couldn\'t update the permissions</string>
     <string name="message_board_not_transferred">Couldn\'t transfer the ownership</string>
+    <string name="message_transfer_needs_owner">Only the owner of the board can transfer it.</string>
     <string name="message_users_not_searched">Couldn\'t search for users</string>
     <string name="message_activity_not_loaded">Failed to load activity</string>
     <string name="message_board_title_empty">Board title cannot be empty</string>
@@ -295,6 +297,44 @@
     <string name="message_feed_not_renamed">Failed to rename feed</string>
     <string name="message_feed_not_moved">Failed to move feed</string>
 
+    <!-- Tasks -->
+    <string name="message_showing_saved_tasks">Couldn\'t sync — showing saved tasks</string>
+    <string name="message_tasks_not_loaded">Failed to load tasks</string>
+    <string name="message_task_list_not_created">Failed to create the list</string>
+    <string name="message_task_list_name_empty">The list needs a name</string>
+    <string name="message_task_list_name_taken">There is already a list with that name</string>
+    <string name="message_task_list_not_changed">The list could not be changed</string>
+    <string name="message_task_list_not_deleted">The list could not be deleted</string>
+    <string name="message_task_list_not_shared">Who sees the list could not be changed</string>
+    <string name="message_task_list_sharees_not_loaded">Who the list is shared with could not be loaded</string>
+    <string name="message_task_lists_not_ordered">The order of the lists could not be saved</string>
+    <string name="message_tasks_trash_not_loaded">The trash bin could not be loaded</string>
+    <string name="message_tasks_trash_not_changed">The trash bin could not be changed</string>
+    <string name="message_task_restored">Restored</string>
+    <string name="message_task_not_exported">The file could not be made</string>
+    <string name="message_task_no_calendar">Your server does not have the Calendar app</string>
+    <string name="message_task_list_gone">\"%1$s\" is not on the server any more, or it is not shared with you</string>
+    <string name="message_task_title_empty">Write what there is to do</string>
+    <string name="message_task_read_only">This list can only be read</string>
+    <string name="message_task_not_on_device">This task is not here any more</string>
+    <string name="message_task_repeats">How this task repeats is not supported here. Change it on the web</string>
+    <string name="message_task_repeat_needs_date">A task that repeats needs a date</string>
+    <string name="message_task_private_not_moved">A private task can\'t go into or out of a shared list</string>
+    <string name="message_task_inside_itself">A task cannot go inside itself or one of its subtasks</string>
+    <string name="message_task_delete_refused">The server did not let \"%1$s\" be deleted</string>
+    <string name="message_task_changed_not_deleted">\"%1$s\" changed on the server, so it was not deleted</string>
+    <string name="message_task_not_changed">The task could not be changed</string>
+    <string name="message_task_done">Done</string>
+    <string name="message_task_opened_again">Not done any more</string>
+    <string name="message_task_duplicated">Task duplicated</string>
+    <string name="message_task_status_changed">Status changed</string>
+    <string name="message_task_deleted">Task deleted</string>
+    <plurals name="message_tasks_deleted">
+        <item quantity="one">%1$d task deleted</item>
+        <item quantity="other">%1$d tasks deleted</item>
+    </plurals>
+    <string name="message_task_already_deleted">It was too late to undo it: the task is already deleted</string>
+
     <!-- Notes -->
     <string name="message_showing_saved_notes">Couldn\'t sync — showing saved notes</string>
     <string name="message_notes_not_loaded">Failed to load notes</string>
@@ -344,6 +384,10 @@
     <string name="message_login_wrong_password">Invalid username or password.</string>
     <string name="message_login_needs_2fa">This account requires 2FA. Please use the standard login flow.</string>
     <string name="message_login_not_started">Failed to start login flow</string>
+    <plurals name="message_login_loses_changes">
+        <item quantity="one">There is %1$d change made as %2$s that hasn\'t been uploaded yet, and signing in with this account deletes it. To keep it, cancel and sign in as before.</item>
+        <item quantity="other">There are %1$d changes made as %2$s that haven\'t been uploaded yet, and signing in with this account deletes them. To keep them, cancel and sign in as before.</item>
+    </plurals>
     <string name="message_session_not_saved">Signed in, but the session couldn\'t be saved on this device. Please try again.</string>
     <string name="message_login_code_not_nextcloud">That code isn\'t a Nextcloud login code. On your server, open Settings → Security → Create new app password to get one.</string>
     <string name="message_login_code_damaged">That Nextcloud login code is incomplete or damaged. Generate a new one and scan it again.</string>
@@ -354,4 +398,59 @@
     <string name="message_login_code_not_redeemed">Couldn\'t use that login code. Generate a new one and try again.</string>
     <string name="message_login_code_not_recognised">The server doesn\'t recognise that code (401).</string>
     <string name="message_login_code_not_redeemed_because">Couldn\'t redeem the code (%1$s).</string>
+    <string name="message_text_too_long">That\'s too long: %1$s characters at most.</string>
+    <string name="message_place_name_required">Give the place a name</string>
+    <string name="message_folder_required">Write the name of the folder</string>
+    <string name="message_tag_name_required">Give the tag a name</string>
+    <string name="message_place_link_not_valid">That web address isn\'t valid</string>
+    <string name="message_place_not_saved">Couldn\'t save the place</string>
+    <string name="message_place_not_deleted">Couldn\'t delete the place</string>
+    <string name="message_place_deleted">“%1$s” deleted</string>
+    <string name="message_collection_name_required">Give the collection a name</string>
+    <string name="message_category_name_required">Give the category a name</string>
+    <string name="message_trip_name_required">Give the trip a name</string>
+    <string name="message_trip_dates_not_valid">The trip can\'t end before it starts</string>
+    <string name="message_tripbook_change_not_saved">Couldn\'t save the change</string>
+    <string name="message_tripbook_not_synced">Couldn\'t sync Tripbook</string>
+    <string name="message_showing_saved_tripbook">No connection. This is what\'s saved on this device.</string>
+    <string name="message_photo_too_large">The photo is larger than 25 MB</string>
+    <string name="message_photo_not_added">Couldn\'t add the photo</string>
+    <string name="message_trip_photos_not_added">Couldn\'t add the photos to the trip</string>
+    <string name="message_gpx_not_read">This file can\'t be read as GPX</string>
+    <string name="message_gpx_too_large">The GPX file is too large: 2 MB at most</string>
+    <plurals name="message_gpx_stops_added">
+        <item quantity="one">%1$d stop added from the GPX file</item>
+        <item quantity="other">%1$d stops added from the GPX file</item>
+    </plurals>
+    <string name="message_gpx_saved">GPX file saved</string>
+    <string name="message_gpx_not_saved">Couldn\'t save the GPX file</string>
+    <string name="message_no_new_trip_photos">There are no new photos</string>
+    <plurals name="message_trip_photos_added">
+        <item quantity="one">%1$d photo added</item>
+        <item quantity="other">%1$d photos added</item>
+    </plurals>
+    <plurals name="message_trip_photos_updated">
+        <item quantity="one">Date and place updated in %1$d photo</item>
+        <item quantity="other">Date and place updated in %1$d photos</item>
+    </plurals>
+    <string name="message_trip_photos_up_to_date">The dates and places of the photos are up to date</string>
+    <string name="message_place_not_found_on_the_web">Nothing was found with that name</string>
+    <string name="message_tripbook_online_failed">Couldn\'t do it on the server</string>
+    <string name="message_trip_not_downloaded">Couldn\'t download the whole trip</string>
+    <string name="message_web_search_late">Your server hasn\'t looked for it yet. Try again in a few minutes</string>
+    <string name="message_deleted_on_another_device">It was deleted on another device</string>
+    <string name="message_cospend_not_synced">Couldn\'t sync your expenses</string>
+    <string name="message_showing_saved_expenses">No connection. This is what\'s saved on this device.</string>
+    <string name="message_expense_amount_required">Write how much it was</string>
+    <string name="message_expense_payer_required">Choose who paid</string>
+    <string name="message_expense_owers_required">Choose who it was for</string>
+    <string name="message_expense_not_saved">Couldn\'t save the expense</string>
+    <string name="message_expense_is_gone">This expense isn\'t there any more</string>
+    <string name="message_expense_in_bin">Moved to the bin</string>
+    <string name="message_expense_not_in_bin">It isn\'t in the bin any more, so it hasn\'t been deleted</string>
+    <string name="message_expense_not_deleted">Couldn\'t delete the expense</string>
+    <string name="message_project_not_allowed">You can\'t do that in this project</string>
+    <string name="message_bin_not_loaded">Couldn\'t load the bin</string>
+    <string name="message_bin_not_emptied">Couldn\'t empty the bin</string>
+    <string name="message_bin_has_changed">The bin hasn\'t been emptied: it has something that you put back or that has just got there</string>
 </resources>

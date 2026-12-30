@@ -19,9 +19,8 @@ data class BookmarkTagEntity @OptIn(ExperimentalTime::class) constructor(
     val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
     /**
      * Offline tag rename. A tag is keyed by its [name] (the PK), so a PENDING_UPDATE row
-     * keeps the NEW name as its PK (instant UI) and remembers the original server name here — the
-     * drain needs it to call `renameTag(pendingOldName, name)`. Null when there is no pending
-     * rename. Nullable, NULL by default: no pending rename.
+     * keeps the NEW name as its PK (instant UI) and remembers here the names the server knows it by, joined as in the
+     * `tags` column: see `serverNames`. Null when there is no pending rename.
      */
     val pendingOldName: String? = null
 )

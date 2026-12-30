@@ -1,13 +1,41 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,443 +47,332 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
+/**
+ * Chooses a board and one of its lists, to move a card there or to leave a copy.
+ *
+ * @param currentBoardId the board that starts chosen. Null while it is not known.
+ */
 @Composable
 fun MoveCopyCardDialog(
-    currentBoardId: Int,
-    availableBoards: List<Board>,
+    currentBoardId: Int?,
+    boards: List<Board>,
+    loadStacks: suspend (boardId: Int) -> List<Stack>,
     onDismiss: () -> Unit,
-    onMoveCard: (targetBoardId: Int, targetStackId: Int) -> Unit,
-    onCopyCard: (targetBoardId: Int, targetStackId: Int) -> Unit,
-    onLoadBoardStacks: suspend (boardId: Int) -> List<Stack>
+    onMove: (boardId: Int, stackId: Int) -> Unit,
+    onCopy: (boardId: Int, stackId: Int) -> Unit
 ) {
-    var selectedBoard by remember { mutableStateOf<Board?>(null) }
-
-    // Pre-select current board when availableBoards loads
-    LaunchedEffect(availableBoards) {
-        if (selectedBoard == null && availableBoards.isNotEmpty()) {
-            selectedBoard = availableBoards.find { it.id == currentBoardId }
-        }
-    }
-    var selectedStack by remember { mutableStateOf<Stack?>(null) }
-    var availableStacks by remember { mutableStateOf<List<Stack>>(emptyList()) }
-    var expandedBoardDropdown by remember { mutableStateOf(false) }
-    var expandedStackDropdown by remember { mutableStateOf(false) }
-
-    // Track the anchor widths so each DropdownMenu matches its parent (OutlinedCard).
-    // Plain DropdownMenu renders in its own Popup window, so fillMaxWidth(...) measures
-    // against the full window, not the anchor — the menu spills outside the dialog.
-    val density = LocalDensity.current
-    var boardAnchorWidthPx by remember { mutableIntStateOf(0) }
-    var stackAnchorWidthPx by remember { mutableIntStateOf(0) }
-
-    // Measure the *actual* height of the first DropdownMenuItem so we can compute the
-    // menu's max height in a way that survives system font scale, density, item padding
-    // changes, screen size, etc. Fallback (48dp) is Material 3 default — used only for
-    // the first frame before the first measurement lands.
-    var boardItemHeightDp by remember { mutableStateOf(48.dp) }
-    var stackItemHeightDp by remember { mutableStateOf(48.dp) }
-    // When the list overflows MAX_VISIBLE_ITEMS, show MAX + a partial-item peek to signal
-    // scrollability. Otherwise let the menu wrap to content height (no max).
-    val maxVisibleDropdownItems = 5
-    val dropdownPeekRatio = 0.75f
-    // DropdownMenu adds 8dp internal vertical padding top + bottom. Compensate so the
-    // peek is actually visible (otherwise the padding eats it).
-    val dropdownVerticalPadding = 16.dp
-    // Container color captured once so the bottom fade can blend to the *exact* same
-    // color as the menu background — no visible seam.
-    val menuContainerColor = MaterialTheme.colorScheme.surfaceContainer
-    // Bottom haze: fades the lower part of the peeked item, signaling "more below".
-    val dropdownFadeHeight = 56.dp
-
-    // Load stacks when board is selected (including initial load for current board)
-    LaunchedEffect(selectedBoard) {
+    // What is chosen goes by its id, so that turning the device does not undo it.
+    var boardId by rememberSaveable(currentBoardId) { mutableStateOf(currentBoardId) }
+    var stackId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val board = boards.find { it.id == boardId }
+    val stacks by produceState(emptyList<Stack>(), board?.id) {
         // The lists of the previous board cannot be chosen while the new ones arrive.
-        selectedStack = null
-        availableStacks = emptyList()
-        selectedBoard?.let { board -> availableStacks = onLoadBoardStacks(board.id) }
+        value = emptyList()
+        board?.let { value = loadStacks(it.id) }
+    }
+    val stack = stacks.find { it.id == stackId }
+    val chooseBoard = { id: Int? ->
+        boardId = id
+        stackId = null
     }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight(),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 8.dp
-            )
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.deck_move_copy_card),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(UiR.string.common_close),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
+            Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+                Header(onDismiss)
                 Spacer(modifier = Modifier.height(20.dp))
-
-                // Board selection dropdown
-                Text(
-                    text = stringResource(R.string.deck_select_a_board),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { boardAnchorWidthPx = it.width }
-                ) {
-                    val boardDropdownText = stringResource(R.string.deck_board_dropdown)
-                    OutlinedCard(
-                        onClick = { expandedBoardDropdown = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = boardDropdownText },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.outlinedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = selectedBoard?.title ?: stringResource(R.string.deck_select_a_board),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (selectedBoard != null) {
-                                    IconButton(
-                                        onClick = {
-                                            selectedBoard = null
-                                            selectedStack = null
-                                            availableStacks = emptyList()
-                                        },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = stringResource(R.string.deck_clear_selection),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                
-                                Icon(
-                                    imageVector = Icons.Outlined.ArrowDropDown,
-                                    contentDescription = stringResource(R.string.deck_dropdown),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    val boardOverflows = availableBoards.size > maxVisibleDropdownItems
-                    DropdownMenu(
-                        expanded = expandedBoardDropdown,
-                        onDismissRequest = { expandedBoardDropdown = false },
-                        // Rounded corners so the menu doesn't look like a square "system"
-                        // popup, but subtle enough not to clip the peeked item at the bottom.
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = menuContainerColor,
-                        modifier = Modifier
-                            .width(with(density) { boardAnchorWidthPx.toDp() })
-                            .heightIn(
-                                max = if (boardOverflows) {
-                                    boardItemHeightDp * (maxVisibleDropdownItems + dropdownPeekRatio) +
-                                        dropdownVerticalPadding
-                                } else {
-                                    Dp.Unspecified
-                                }
-                            )
-                            .drawWithContent {
-                                drawContent()
-                                if (boardOverflows) {
-                                    val fadePx = dropdownFadeHeight.toPx()
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, menuContainerColor),
-                                            startY = size.height - fadePx,
-                                            endY = size.height
-                                        )
-                                    )
-                                }
-                            }
-                    ) {
-                        availableBoards.forEachIndexed { index, board ->
-                            DropdownMenuItem(
-                                modifier = if (index == 0) {
-                                    Modifier.onSizeChanged {
-                                        boardItemHeightDp = with(density) { it.height.toDp() }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        // Board color indicator
-                                        Box(
-                                            modifier = Modifier
-                                                .size(12.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(
-                                                    color = ColorUtils.parseColorString(board.color)
-                                                )
-                                        )
-                                        
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        
-                                        Text(
-                                            text = board.title,
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    selectedBoard = board
-                                    expandedBoardDropdown = false
-                                }
-                            )
-                        }
-                    }
-                }
-
+                PickerDropdown(
+                    label = stringResource(R.string.deck_select_a_board),
+                    description = stringResource(R.string.deck_board_dropdown),
+                    selected = board?.title,
+                    options = boards,
+                    onPick = { chooseBoard(it.id) },
+                    onClear = { chooseBoard(null) }
+                ) { BoardOption(it) }
                 Spacer(modifier = Modifier.height(16.dp))
-
-                // Stack selection dropdown
-                Text(
-                    text = stringResource(R.string.deck_select_a_list),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { stackAnchorWidthPx = it.width }
-                ) {
-                    val stackDropdownText = stringResource(R.string.deck_stack_dropdown)
-                    OutlinedCard(
-                        onClick = {
-                            if (selectedBoard != null) {
-                                expandedStackDropdown = true
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = stackDropdownText },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.outlinedCardColors(
-                            containerColor = if (selectedBoard != null) {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f)
-                            }
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = selectedStack?.title ?: stringResource(R.string.deck_select_a_list),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (selectedBoard != null) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                }
-                            )
-                            
-                            Icon(
-                                imageVector = Icons.Outlined.ArrowDropDown,
-                                contentDescription = stringResource(R.string.deck_dropdown),
-                                tint = if (selectedBoard != null) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                }
-                            )
-                        }
-                    }
-
-                    val stackOverflows = availableStacks.size > maxVisibleDropdownItems
-                    DropdownMenu(
-                        expanded = expandedStackDropdown,
-                        onDismissRequest = { expandedStackDropdown = false },
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = menuContainerColor,
-                        modifier = Modifier
-                            .width(with(density) { stackAnchorWidthPx.toDp() })
-                            .heightIn(
-                                max = if (stackOverflows) {
-                                    stackItemHeightDp * (maxVisibleDropdownItems + dropdownPeekRatio) +
-                                        dropdownVerticalPadding
-                                } else {
-                                    Dp.Unspecified
-                                }
-                            )
-                            .drawWithContent {
-                                drawContent()
-                                if (stackOverflows) {
-                                    val fadePx = dropdownFadeHeight.toPx()
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, menuContainerColor),
-                                            startY = size.height - fadePx,
-                                            endY = size.height
-                                        )
-                                    )
-                                }
-                            }
-                    ) {
-                        availableStacks.forEachIndexed { index, stack ->
-                            DropdownMenuItem(
-                                modifier = if (index == 0) {
-                                    Modifier.onSizeChanged {
-                                        stackItemHeightDp = with(density) { it.height.toDp() }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = stack.title,
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                        if (stack.cards.isNotEmpty()) {
-                                            Text(
-                                                text = pluralStringResource(
-                                                    R.plurals.deck_cards,
-                                                    stack.cards.size,
-                                                    stack.cards.size
-                                                ),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    selectedStack = stack
-                                    expandedStackDropdown = false
-                                }
-                            )
-                        }
-                    }
-                }
-
+                PickerDropdown(
+                    label = stringResource(R.string.deck_select_a_list),
+                    description = stringResource(R.string.deck_stack_dropdown),
+                    selected = stack?.title,
+                    options = stacks,
+                    onPick = { stackId = it.id },
+                    // There are no lists to choose from without a board.
+                    isEnabled = board != null
+                ) { StackOption(it) }
                 Spacer(modifier = Modifier.height(24.dp))
-
-                // Action buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Move button
-                    OutlinedButton(
-                        onClick = {
-                            selectedBoard?.let { board ->
-                                selectedStack?.let { stack ->
-                                    onMoveCard(board.id, stack.id)
-                                    onDismiss()
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        enabled = selectedBoard != null && selectedStack != null,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.deck_move_card),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val confirm = { action: (Int, Int) -> Unit ->
+                        if (board != null && stack != null) action(board.id, stack.id)
                     }
-
-                    // Copy button
-                    OutlinedButton(
-                        onClick = {
-                            selectedBoard?.let { board ->
-                                selectedStack?.let { stack ->
-                                    onCopyCard(board.id, stack.id)
-                                    onDismiss()
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        enabled = selectedBoard != null && selectedStack != null,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.deck_copy_card),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                    }
+                    ActionButton(stringResource(R.string.deck_move_card), stack != null) { confirm(onMove) }
+                    ActionButton(stringResource(R.string.deck_copy_card), stack != null) { confirm(onCopy) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Header(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.deck_move_copy_card),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
+        IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = stringResource(UiR.string.common_close),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoardOption(board: Board) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(ColorUtils.parseColorString(board.color))
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text = board.title, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun StackOption(stack: Stack) {
+    Column {
+        Text(text = stack.title, style = MaterialTheme.typography.bodyLarge)
+        if (stack.cards.isNotEmpty()) {
+            Text(
+                text = pluralStringResource(R.plurals.deck_cards, stack.cards.size, stack.cards.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ActionButton(text: String, isEnabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        enabled = isEnabled,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+    ) {
+        Text(text = text, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+/**
+ * A field that opens a menu with its [options].
+ *
+ * @param label over the field, and inside it while nothing has been chosen.
+ * @param onClear null if what has been chosen cannot be taken off.
+ */
+@Composable
+private fun <T> PickerDropdown(
+    label: String,
+    description: String,
+    selected: String?,
+    options: List<T>,
+    onPick: (T) -> Unit,
+    onClear: (() -> Unit)? = null,
+    isEnabled: Boolean = true,
+    option: @Composable (T) -> Unit
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    // The menu is as wide as the field. It has a window of its own, so `fillMaxWidth` would measure it against the
+    // whole screen and it would spill outside the dialog.
+    var widthPx by remember { mutableIntStateOf(0) }
+
+    Text(
+        text = label,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+    Box(modifier = Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width }) {
+        PickerField(
+            text = selected ?: label,
+            description = description,
+            isEnabled = isEnabled,
+            onClick = { isOpen = true },
+            onClear = onClear.takeIf { selected != null }
+        )
+        PickerMenu(
+            isOpen = isOpen,
+            width = with(LocalDensity.current) { widthPx.toDp() },
+            options = options,
+            onDismiss = { isOpen = false },
+            onPick = {
+                onPick(it)
+                isOpen = false
+            },
+            option = option
+        )
+    }
+}
+
+@Composable
+private fun PickerField(
+    text: String,
+    description: String,
+    isEnabled: Boolean,
+    onClick: () -> Unit,
+    onClear: (() -> Unit)?
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    OutlinedCard(
+        onClick = { if (isEnabled) onClick() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = description },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isEnabled) 0.3f else 0.1f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isEnabled) MaterialTheme.colorScheme.onSurface else muted.copy(alpha = 0.5f)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClear != null) {
+                    IconButton(onClick = onClear, modifier = Modifier.size(24.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.deck_clear_selection),
+                            tint = muted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = stringResource(R.string.deck_dropdown),
+                    tint = if (isEnabled) muted else muted.copy(alpha = 0.5f)
+                )
+            }
+        }
+    }
+}
+
+/** How many options are seen at once. The next one peeks out under them, to say that there are more. */
+private const val MAX_VISIBLE_OPTIONS = 5
+private const val PEEK_RATIO = 0.75f
+
+/** The padding that the menu has inside, above and below. Without counting it, it would eat the peek. */
+private val MenuPadding = 16.dp
+
+/** The part of the menu that fades out over the option that peeks out. */
+private val FadeHeight = 56.dp
+
+@Composable
+private fun <T> PickerMenu(
+    isOpen: Boolean,
+    width: Dp,
+    options: List<T>,
+    onDismiss: () -> Unit,
+    onPick: (T) -> Unit,
+    option: @Composable (T) -> Unit
+) {
+    val density = LocalDensity.current
+    // The real one is measured, because it changes with the size of the font. This one is only for the first frame.
+    var optionHeight by remember { mutableStateOf(48.dp) }
+    val hasMore = options.size > MAX_VISIBLE_OPTIONS
+    // The fade ends in the same color as the background of the menu, so there is no seam.
+    val background = MaterialTheme.colorScheme.surfaceContainer
+
+    DropdownMenu(
+        expanded = isOpen,
+        onDismissRequest = onDismiss,
+        // Rounded corners so the menu doesn't look like a square "system" popup, but subtle enough not to clip the
+        // option that peeks out at the bottom.
+        shape = RoundedCornerShape(12.dp),
+        containerColor = background,
+        modifier = Modifier
+            .width(width)
+            .heightIn(
+                max = if (hasMore) optionHeight * (MAX_VISIBLE_OPTIONS + PEEK_RATIO) + MenuPadding else Dp.Unspecified
+            )
+            .drawWithContent {
+                drawContent()
+                if (hasMore) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, background),
+                            startY = size.height - FadeHeight.toPx(),
+                            endY = size.height
+                        )
+                    )
+                }
+            }
+    ) {
+        options.forEachIndexed { index, item ->
+            DropdownMenuItem(
+                modifier = if (index == 0) {
+                    Modifier.onSizeChanged { optionHeight = with(density) { it.height.toDp() } }
+                } else {
+                    Modifier
+                },
+                text = { option(item) },
+                onClick = { onPick(item) }
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun MoveCopyCardDialogPreview() {
+    AppTheme {
+        MoveCopyCardDialog(
+            currentBoardId = DeckPreviewData.sampleBoard.id,
+            boards = listOf(DeckPreviewData.sampleBoard, DeckPreviewData.sampleBoardArchived),
+            loadStacks = { DeckPreviewData.stacks },
+            onDismiss = {},
+            onMove = { _, _ -> },
+            onCopy = { _, _ -> }
+        )
     }
 }

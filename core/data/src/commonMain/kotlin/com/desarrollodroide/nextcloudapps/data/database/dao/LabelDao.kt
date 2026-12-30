@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.database.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -11,8 +12,14 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
+/** A label, and one of the cards that have it. */
+data class LabelOnCard(val cardId: Int, @Embedded val label: LabelEntity)
+
 @Dao
 interface LabelDao {
+
+    @Query("SELECT * FROM labels WHERE id = :labelId")
+    suspend fun getLabelById(labelId: Int): LabelEntity?
 
     @Query("SELECT * FROM labels WHERE boardId = :boardId")
     suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity>
@@ -45,6 +52,23 @@ interface LabelDao {
     """)
     suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity>
 
+    /**
+     * The same for all the cards of a board, and without the labels that have been deleted.
+     *
+     * By the board of the card and not by the one of the label: a card that has just been moved can have one of
+     * another.
+     */
+    @Query("""
+        SELECT card_label_cross_ref.cardId, labels.* FROM labels
+        INNER JOIN card_label_cross_ref ON labels.id = card_label_cross_ref.labelId
+        INNER JOIN cards ON cards.id = card_label_cross_ref.cardId
+        INNER JOIN stacks ON stacks.id = cards.stackId
+        WHERE stacks.boardId = :boardId
+          AND card_label_cross_ref.syncStatus != 'PENDING_DELETE' AND labels.syncStatus != 'PENDING_DELETE'
+        ORDER BY labels.id
+    """)
+    suspend fun getVisibleLabelsOnCards(boardId: Int): List<LabelOnCard>
+
     // @Upsert (UPDATE in place) and not @Insert(REPLACE), which is a DELETE + INSERT: the CASCADE of
     // card_label_cross_ref would take the label off every card.
     @Upsert
@@ -74,8 +98,8 @@ interface LabelDao {
     @Query("DELETE FROM labels WHERE boardId = :boardId AND syncStatus = 'SYNCED' AND id NOT IN (:serverIds)")
     suspend fun deleteLabelsRemovedOnServer(boardId: Int, serverIds: List<Int>)
 
-    @Query("SELECT id FROM labels")
-    suspend fun getAllLabelIds(): List<Int>
+    @Query("SELECT * FROM labels")
+    suspend fun getAllLabels(): List<LabelEntity>
 
     @Query("DELETE FROM labels WHERE id = :labelId")
     suspend fun deleteLabelById(labelId: Int)
@@ -102,6 +126,15 @@ interface LabelDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef)
+
+    /** The relations of all the cards of a board, whatever their state. */
+    @Query("""
+        SELECT card_label_cross_ref.* FROM card_label_cross_ref
+        INNER JOIN cards ON cards.id = card_label_cross_ref.cardId
+        INNER JOIN stacks ON stacks.id = cards.stackId
+        WHERE stacks.boardId = :boardId
+    """)
+    suspend fun getCardLabelCrossRefsByBoardId(boardId: Int): List<CardLabelCrossRef>
 
     @Query("SELECT * FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
     suspend fun getCardLabelCrossRef(cardId: Int, labelId: Int): CardLabelCrossRef?
@@ -144,9 +177,10 @@ interface LabelDao {
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
     suspend fun deleteCardLabel(cardId: Int, labelId: Int)
 
-    @Query("SELECT * FROM card_label_cross_ref")
-    fun observeCardLabelCrossRefs(): Flow<List<CardLabelCrossRef>>
-
     @Query("DELETE FROM labels")
     suspend fun deleteAllLabels()
+
+    /** The labels of a board created offline, when it gets its real id. */
+    @Query("UPDATE labels SET boardId = :newBoardId WHERE boardId = :oldBoardId")
+    suspend fun reassignBoardId(oldBoardId: Int, newBoardId: Int)
 }

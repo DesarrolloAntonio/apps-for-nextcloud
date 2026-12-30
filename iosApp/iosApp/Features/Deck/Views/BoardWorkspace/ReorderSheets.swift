@@ -30,7 +30,7 @@ struct ReorderCardsSheet: View {
                                 .font(.body)
                                 .lineLimit(2)
 
-                            if card.done?.isEmpty == false {
+                            if card.isDone {
                                 Text("Done")
                                     .font(.caption)
                                     .foregroundStyle(.green)

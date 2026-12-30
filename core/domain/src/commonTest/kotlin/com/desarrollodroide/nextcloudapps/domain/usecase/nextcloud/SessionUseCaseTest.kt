@@ -2,10 +2,13 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -15,8 +18,8 @@ import kotlin.test.assertTrue
 class SessionUseCaseTest {
 
     private lateinit var authRepository: FakeAuthRepository
-    private lateinit var boardRepository: FakeBoardRepository
-    private lateinit var newsRepository: FakeNewsRepository
+    private lateinit var deck: FakeOfflineModule
+    private lateinit var notes: FakeOfflineModule
     private lateinit var useCase: SessionUseCase
     private var webViewClears = 0
     private var platformClears = 0
@@ -24,10 +27,11 @@ class SessionUseCaseTest {
     @BeforeTest
     fun setup() {
         authRepository = FakeAuthRepository()
-        boardRepository = FakeBoardRepository()
-        newsRepository = FakeNewsRepository()
+        deck = FakeOfflineModule("deck")
+        notes = FakeOfflineModule("notes")
         useCase = SessionUseCase(
-            authRepository, boardRepository, newsRepository,
+            authRepository,
+            offlineModules = listOf(deck, notes),
             platformData = { platformClears++ },
             clearWebViewCookies = { webViewClears++ }
         )
@@ -78,13 +82,12 @@ class SessionUseCaseTest {
     // MARK: - logout
 
     @Test
-    fun `logout clears session and all caches`() = runTest {
+    fun `logout clears the session and every module`() = runTest {
         useCase.logout()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(1, deck.clears)
+        assertEquals(1, notes.clears)
         assertEquals(1, webViewClears)
         assertEquals(1, platformClears)
     }
@@ -93,13 +96,12 @@ class SessionUseCaseTest {
 
     @Test
     fun `signInAgain clears the session but keeps the local data`() = runTest {
-        // The pair of `logout clears session and all caches`: after a rejected session the normal thing is to
+        // The pair of `logout clears the session and every module`: after a rejected session the normal thing is to
         // sign in again with the same account, and the changes not yet uploaded have to still be there.
         useCase.signInAgain()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
         assertEquals(0, platformClears)
     }
 
@@ -132,8 +134,7 @@ class SessionUseCaseTest {
         useCase.startSession(testAccount().copy(appPassword = "a new one"))
 
         assertEquals("a new one", authRepository.saveSessionCalls.last().appPassword)
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
     }
 
     @Test
@@ -143,22 +144,53 @@ class SessionUseCaseTest {
         useCase.startSession(testAccount())
         useCase.signInAgain()
         var sessionsWhenCleared = -1
-        boardRepository.onClearLocalCache = { sessionsWhenCleared = authRepository.saveSessionCalls.size }
+        notes.onClear = { sessionsWhenCleared = authRepository.saveSessionCalls.size }
 
         useCase.startSession(testAccount().copy(username = "another"))
 
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(listOf(1, 1), listOf(deck.clears, notes.clears))
         assertEquals(1, platformClears)
         assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
+    }
+
+    @Test
+    fun `with something not uploaded another account does not sign in without asking`() = runTest {
+        useCase.startSession(testAccount())
+        useCase.signInAgain()
+        // The second one is not in the queue: it waits for the user, but it would be lost all the same.
+        deck.waiting = 2
+        notes.waitingForTheUser = 1
+        val another = testAccount().copy(username = "another")
+
+        val failure = useCase.startSession(another).exceptionOrNull()
+
+        val asked = assertIs<UnsentChangesException>(failure)
+        assertEquals(3 to "testuser", asked.count to asked.owner.username)
+        assertEquals(0, deck.clears + notes.clears, "nothing is deleted yet")
+        assertEquals(testAccount(), authRepository.localDataOwner)
+        assertEquals(listOf(testAccount()), authRepository.saveSessionCalls, "nor has it signed in")
+        assertEquals(0, authRepository.revokedPasswords.size, "its password is still of use if the user goes on")
+
+        useCase.startSession(another, discardUnsentChanges = true).getOrThrow()
+
+        assertEquals(listOf(1, 1), listOf(deck.clears, notes.clears))
+        assertEquals(another, authRepository.saveSessionCalls.last())
+    }
+
+    @Test
+    fun `whoever does not go on leaves no password on the server`() = runTest {
+        val another = testAccount().copy(username = "another")
+
+        useCase.giveUpSession(another)
+
+        assertEquals(listOf(another), authRepository.revokedPasswords)
     }
 
     @Test
     fun `the first sign in has nothing to delete`() = runTest {
         useCase.startSession(testAccount())
 
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
         assertEquals(testAccount(), authRepository.saveSessionCalls.single())
     }
 
@@ -192,35 +224,51 @@ class SessionUseCaseTest {
         assertNull(result)
     }
 
-    // MARK: - clearSavedCredentials
-
     // MARK: - Logout has to leave the device clean
 
     @Test
-    fun `logout clears the per-board stacks ETags`() = runTest {
-        // Those ETags live in Settings, not in Room, so clearLocalCache() does not touch them. If they
-        // survived, after logging in again the server would answer 304 on an empty database and the boards
-        // would look EMPTY.
-        val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
-        val useCase = SessionUseCase(
-            authRepository, boardRepository, newsRepository,
-            stackRepository = stackRepository,
-            clearWebViewCookies = {}
-        )
+    fun `logout clears the session FIRST - before every module and before the server answers`() = runTest {
+        // With the session open, a download that starts once its table is empty leaves this account on the device. The
+        // server takes seconds to delete the app password.
+        authRepository.currentSession = testAccount()
+        val timesClosed = mutableListOf<Int>()
+        deck.onClear = { timesClosed += authRepository.clearSessionCalls.size }
+        notes.onClear = { timesClosed += authRepository.clearSessionCalls.size }
+        authRepository.onRevoke = { timesClosed += authRepository.clearSessionCalls.size }
 
         useCase.logout()
 
-        assertEquals(1, stackRepository.clearAllStacksEtagsCalls)
+        assertEquals(listOf(1, 1, 1), timesClosed)
+        assertEquals(1, authRepository.clearSessionCalls.size)
     }
 
     @Test
-    fun `logout clears the session LAST - after every cache`() = runTest {
-        // The other way round, a cleanup step that needs the account finds it already dropped.
+    fun `if the app dies while signing out it is still known whose the data is`() = runTest {
+        // It is what makes the next one to sign in delete it.
+        authRepository.currentSession = testAccount()
+        useCase.startSession(testAccount()).getOrThrow()
+        val owners = mutableListOf<String?>()
+        deck.onClear = { owners += authRepository.localDataOwner?.username }
+
         useCase.logout()
 
-        assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(listOf<String?>(testAccount().username), owners)
+        assertNull(authRepository.localDataOwner())
+    }
+
+    @Test
+    fun `leaving the screen halfway does not leave the account on the device`() = runTest {
+        authRepository.currentSession = testAccount()
+        useCase.startSession(testAccount()).getOrThrow()
+        lateinit var screen: Job
+        deck.onClear = { screen.cancel() }
+
+        screen = launch { useCase.logout() }
+        screen.join()
+
+        assertEquals(1, notes.clears)
+        assertNull(authRepository.localDataOwner())
+        assertEquals(listOf(testAccount()), authRepository.revokedPasswords)
     }
 
     @Test
@@ -255,14 +303,11 @@ class SessionUseCaseTest {
     fun `logout keeps clearing the rest when one step throws`() = runTest {
         // Otherwise a failure in the first step would abort all the others and leave half of the previous
         // account on disk.
-        boardRepository.clearLocalCacheThrows = true
+        deck.onClear = { throw IllegalStateException("boom") }
 
         useCase.logout()
 
-        assertEquals(
-            1, newsRepository.clearLocalCacheCalls.size,
-            "a failure while cleaning Deck prevented cleaning News"
-        )
+        assertEquals(1, notes.clears, "a failure while cleaning Deck prevented cleaning Notes")
         assertEquals(
             1, authRepository.clearSessionCalls.size,
             "a failure while cleaning Deck prevented closing the session"

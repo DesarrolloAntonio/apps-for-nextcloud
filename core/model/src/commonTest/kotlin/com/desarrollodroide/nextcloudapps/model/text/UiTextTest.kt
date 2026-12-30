@@ -1,9 +1,12 @@
 package com.desarrollodroide.nextcloudapps.model.text
 
+import com.desarrollodroide.nextcloudapps.model.AppNotOnServerException
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class UiTextTest {
 
@@ -18,8 +21,10 @@ class UiTextTest {
     @Test
     fun `what the server says is shown as it comes`() {
         val refused = HttpException(403, "Permission denied")
+        val disabled = "Creating boards has been disabled for your account."
 
         assertEquals(UiText.Raw("Permission denied"), refused.uiText(UiMessage.CARD_NOT_CREATED))
+        assertEquals(UiText.Raw(disabled), HttpException(403, disabled).uiText(UiMessage.BOARD_NOT_CREATED))
     }
 
     @Test
@@ -33,6 +38,31 @@ class UiTextTest {
             error.uiText(UiMessage.BOOKMARK_NOT_SAVED)
         )
         assertEquals(error.uiText(UiMessage.TAG_NOT_RENAMED), UiMessage.TAG_NOT_RENAMED.because(error))
+    }
+
+    @Test
+    fun `an app that the server does not have is told with what could not be done`() {
+        val error = AppNotOnServerException("Failed to find the app: 404 Not Found")
+        val told = error.uiText(UiMessage.NOTES_NOT_LOADED)
+
+        assertEquals(UiMessage.WITH_REASON.text(UiMessage.NOTES_NOT_LOADED.text(), error.text), told)
+        assertTrue(told.says(UiMessage.APP_NOT_ON_SERVER))
+        assertTrue(error.uiText().says(UiMessage.APP_NOT_ON_SERVER))
+        assertFalse(HttpException(503, "").uiText(UiMessage.NOTES_NOT_LOADED).says(UiMessage.APP_NOT_ON_SERVER))
+        assertFalse(null.says(UiMessage.APP_NOT_ON_SERVER))
+    }
+
+    /** Not every technical text is written like the ones of the network layer. */
+    @Test
+    fun `an HTTP error that only talks about its code is told with the code`() {
+        assertEquals(
+            UiMessage.SERVER_ANSWERED.text("413"), HttpException(413, "photo.jpg: HTTP 413 Payload Too Large").uiText()
+        )
+        assertEquals(UiMessage.SERVER_ANSWERED.text("500"), HttpException(500, "").uiText())
+        assertEquals(
+            UiMessage.WITH_REASON.text(UiMessage.CARD_NOT_CREATED.text(), UiMessage.SERVER_ANSWERED.text("500")),
+            HttpException(500, "").uiText(UiMessage.CARD_NOT_CREATED)
+        )
     }
 
     /** The engines tell it in English and with the address of the server. */

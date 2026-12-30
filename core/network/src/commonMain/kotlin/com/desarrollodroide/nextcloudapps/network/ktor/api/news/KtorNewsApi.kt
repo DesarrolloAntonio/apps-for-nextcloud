@@ -1,33 +1,42 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.news
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
-import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
-import com.desarrollodroide.nextcloudapps.network.model.response.news.*
+import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.decode
+import com.desarrollodroide.nextcloudapps.network.model.response.news.CreateNewsFeedRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.CreateNewsFolderRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.MarkMultipleItemsRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.MoveNewsFeedRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFeedResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFolderResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsItemResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.RenameNewsFeedRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.RenameNewsFolderRequestDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
-import io.ktor.client.request.*
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.*
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.http.HttpMethod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 internal class KtorNewsApi(
-    private val httpClient: HttpClient,
-    private val sessionProvider: () -> SessionInfo,
+    httpClient: HttpClient,
+    sessionProvider: () -> SessionInfo,
     private val json: Json
 ) : NewsApi {
 
-    private val logger = Logger.withTag("KtorNewsApi")
+    private val requests = NextcloudRequests(httpClient, sessionProvider, API_BASE_PATH, Logger.withTag("KtorNewsApi"))
 
-    companion object {
-        private const val API_BASE_PATH = "/index.php/apps/news/api/v1-3"
-        private const val ARTICLES_REQUEST_TIMEOUT_MS = 120_000L
-        private const val ARTICLES_SOCKET_TIMEOUT_MS = 60_000L
+    private companion object {
+        const val API_BASE_PATH = "/index.php/apps/news/api/v1-3"
+        const val ARTICLES_REQUEST_TIMEOUT_MS = 120_000L
+        const val ARTICLES_SOCKET_TIMEOUT_MS = 60_000L
     }
 
     /**
@@ -40,186 +49,46 @@ internal class KtorNewsApi(
     }
 
     // Folder operations
-    override suspend fun getFolders(): NewsFolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folders"
-        logger.d { "API Request - GET $requestUrl" }
+    override suspend fun getFolders(): NewsFolderResponseDTO =
+        requests.send("fetch folders", HttpMethod.Get, "/folders").decode(json)
 
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folders: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        logger.d { "API Response - Fetched folders" }
-        return json.decodeFromString(responseText)
-    }
-
-    override suspend fun createFolder(name: String): NewsFolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folders"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = CreateNewsFolderRequestDTO(name = name)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateNewsFolderRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create folder: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+    override suspend fun createFolder(name: String): NewsFolderResponseDTO =
+        requests.send("create folder", HttpMethod.Post, "/folders") {
+            setBody(CreateNewsFolderRequestDTO(name = name))
+        }.decode(json)
 
     override suspend fun deleteFolder(folderId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folders/$folderId"
-        logger.d { "API Request - DELETE $requestUrl" }
-
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete folder: ${response.status}"
-            )
-        }
+        requests.send("delete folder", HttpMethod.Delete, "/folders/$folderId")
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folders/$folderId"
-        logger.d { "API Request - PUT $requestUrl" }
-
-        val request = RenameNewsFolderRequestDTO(name = name)
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(RenameNewsFolderRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to rename folder: ${response.status}"
-            )
+        requests.send("rename folder", HttpMethod.Put, "/folders/$folderId") {
+            setBody(RenameNewsFolderRequestDTO(name = name))
         }
     }
 
     // Feed operations
-    override suspend fun getFeeds(): NewsFeedResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds"
-        logger.d { "API Request - GET $requestUrl" }
+    override suspend fun getFeeds(): NewsFeedResponseDTO =
+        requests.send("fetch feeds", HttpMethod.Get, "/feeds").decode(json)
 
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch feeds: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        logger.d { "API Response - Fetched feeds" }
-        return json.decodeFromString(responseText)
-    }
-
-    override suspend fun createFeed(url: String, folderId: Long?): NewsFeedResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = CreateNewsFeedRequestDTO(url = url, folderId = folderId)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateNewsFeedRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create feed: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+    override suspend fun createFeed(url: String, folderId: Long?): NewsFeedResponseDTO =
+        requests.send("create feed", HttpMethod.Post, "/feeds") {
+            setBody(CreateNewsFeedRequestDTO(url = url, folderId = folderId))
+        }.decode(json)
 
     override suspend fun deleteFeed(feedId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds/$feedId"
-        logger.d { "API Request - DELETE $requestUrl" }
-
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete feed: ${response.status}"
-            )
-        }
+        requests.send("delete feed", HttpMethod.Delete, "/feeds/$feedId")
     }
 
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds/$feedId/move"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MoveNewsFeedRequestDTO(folderId = folderId)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MoveNewsFeedRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to move feed: ${response.status}"
-            )
+        requests.send("move feed", HttpMethod.Post, "/feeds/$feedId/move") {
+            setBody(MoveNewsFeedRequestDTO(folderId = folderId))
         }
     }
 
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds/$feedId/rename"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = RenameNewsFeedRequestDTO(feedTitle = feedTitle)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(RenameNewsFeedRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to rename feed: ${response.status}"
-            )
+        requests.send("rename feed", HttpMethod.Post, "/feeds/$feedId/rename") {
+            setBody(RenameNewsFeedRequestDTO(feedTitle = feedTitle))
         }
     }
 
@@ -232,12 +101,11 @@ internal class KtorNewsApi(
         getRead: Boolean,
         oldestFirst: Boolean
     ): NewsItemResponseDTO = withContext(Dispatchers.Default) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items"
-        logger.d { "API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
+        // Item payloads carry full article bodies: decode via ContentNegotiation
+        // (same DI Json instance) so the body streams from the network buffer
+        // instead of materializing one giant String first; Dispatchers.Default
+        // keeps the decode off the main thread.
+        requests.send("fetch items", HttpMethod.Get, "/items") {
             articlesTimeout()
             parameter("batchSize", batchSize)
             parameter("offset", offset)
@@ -245,21 +113,7 @@ internal class KtorNewsApi(
             parameter("id", id)
             parameter("getRead", getRead)
             parameter("oldestFirst", oldestFirst)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch items: ${response.status}"
-            )
-        }
-
-        // Item payloads carry full article bodies: decode via ContentNegotiation
-        // (same DI Json instance) so the body streams from the network buffer
-        // instead of materializing one giant String first; Dispatchers.Default
-        // keeps the decode off the main thread.
-        logger.d { "API Response - Fetched items" }
-        response.body()
+        }.body()
     }
 
     override suspend fun getUpdatedItems(
@@ -267,111 +121,31 @@ internal class KtorNewsApi(
         type: Int,
         id: Long
     ): NewsItemResponseDTO = withContext(Dispatchers.Default) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/updated"
-        logger.d { "API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-            articlesTimeout()
-            parameter("lastModified", lastModified)
-            parameter("type", type)
-            parameter("id", id)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch updated items: ${response.status}"
-            )
-        }
-
         // CRITICAL: /items/updated is UNBOUNDED — after days without syncing the delta can be tens of MB, and
         // bodyAsText() would materialize it as one String (~2x in UTF-16): an out-of-memory crash, repeated on
         // every launch. ContentNegotiation decodes the same DI Json streaming from the network buffer, and
         // Dispatchers.Default keeps it off the main thread.
-        response.body()
+        requests.send("fetch updated items", HttpMethod.Get, "/items/updated") {
+            articlesTimeout()
+            parameter("lastModified", lastModified)
+            parameter("type", type)
+            parameter("id", id)
+        }.body()
     }
 
-    override suspend fun markMultipleItemsRead(itemIds: List<Long>) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/read/multiple"
-        logger.d { "API Request - POST $requestUrl" }
+    override suspend fun markMultipleItemsRead(itemIds: List<Long>) =
+        markMultipleItems("mark multiple items read", "/items/read/multiple", itemIds)
 
-        val request = MarkMultipleItemsRequestDTO(itemIds = itemIds)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkMultipleItemsRequestDTO.serializer(), request))
-        }
+    override suspend fun markMultipleItemsUnread(itemIds: List<Long>) =
+        markMultipleItems("mark multiple items unread", "/items/unread/multiple", itemIds)
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark multiple items read: ${response.status}"
-            )
-        }
+    override suspend fun markMultipleItemsStarred(itemIds: List<Long>) =
+        markMultipleItems("star multiple items", "/items/star/multiple", itemIds)
+
+    override suspend fun markMultipleItemsUnstarred(itemIds: List<Long>) =
+        markMultipleItems("unstar multiple items", "/items/unstar/multiple", itemIds)
+
+    private suspend fun markMultipleItems(what: String, path: String, itemIds: List<Long>) {
+        requests.send(what, HttpMethod.Post, path) { setBody(MarkMultipleItemsRequestDTO(itemIds = itemIds)) }
     }
-
-    override suspend fun markMultipleItemsUnread(itemIds: List<Long>) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/unread/multiple"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkMultipleItemsRequestDTO(itemIds = itemIds)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkMultipleItemsRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark multiple items unread: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markMultipleItemsStarred(itemIds: List<Long>) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/star/multiple"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkMultipleItemsRequestDTO(itemIds = itemIds)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkMultipleItemsRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to star multiple items: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markMultipleItemsUnstarred(itemIds: List<Long>) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/unstar/multiple"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkMultipleItemsRequestDTO(itemIds = itemIds)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkMultipleItemsRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to unstar multiple items: ${response.status}"
-            )
-        }
-    }
-
-    // Status operations
 }

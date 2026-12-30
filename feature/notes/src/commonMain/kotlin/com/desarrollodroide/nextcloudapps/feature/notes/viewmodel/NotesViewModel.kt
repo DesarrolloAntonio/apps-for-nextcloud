@@ -13,11 +13,13 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.isDraftBlank
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import com.desarrollodroide.nextcloudapps.model.notes.NoteTitle
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
@@ -27,7 +29,6 @@ import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -137,15 +138,6 @@ class NotesViewModel(
         RefusedNoteChange.Kind.DELETE -> UiMessage.NOTE_DELETE_REFUSED.text(title)
     }
 
-    /**
-     * The saved style, **without waiting for any flow**, for the `init` of the Swift wrapper: it builds its first
-     * `NotesUiState` by hand and has to start on the right screen (see [_uiState]).
-     *
-     * It is a method because without SKIE a Kotlin `StateFlow` reaches Swift as a protocol whose `value` is not
-     * typed. One that returns an exported enum crosses without surprises.
-     */
-    fun currentListStyle(): NotesListStyle = _uiState.value.listStyle
-
     /** Persist the phone list style; the observer above updates the UI state. */
     fun setNotesListStyle(style: NotesListStyle) {
         viewModelScope.launch { settingsRepository.setNotesListStyle(style) }
@@ -195,10 +187,7 @@ class NotesViewModel(
                     it.copy(
                         allNotes = cachedNotes,
                         categories = categories,
-                        selectedNote = it.selectedNote?.let { selected ->
-                            val id = manageNotesUseCase.uploadedNoteId(selected.id) ?: selected.id
-                            cachedNotes.find { note -> note.id == id } ?: selected
-                        }
+                        selectedNote = it.selectedNote?.let { selected -> cachedNotes.follow(selected.id) ?: selected }
                     )
                 }
                 followOpenNote(cachedNotes)
@@ -206,6 +195,13 @@ class NotesViewModel(
             }
         }
     }
+
+    /** The note called [noteId] as it is now, or null if it is not there any more. For what is open over the list. */
+    fun currentNote(noteId: Int): Note? = _uiState.value.allNotes.follow(noteId)
+
+    /** The note called [noteId], also if it has another id since it was uploaded. */
+    private fun List<Note>.follow(noteId: Int): Note? = find { it.id == noteId }
+        ?: manageNotesUseCase.uploadedNoteId(noteId)?.let { id -> find { it.id == id } }
 
     /**
      * Keeps the editor on the note it has open when the note changes underneath: it gets its real id once uploaded, a
@@ -218,17 +214,20 @@ class NotesViewModel(
         val state = _uiState.value
         val openedId = state.editingNoteId ?: return
         if (!state.isEditing) return
-        val id = manageNotesUseCase.uploadedNoteId(openedId) ?: openedId
-        val note = notes.find { it.id == id }
+        val note = notes.follow(openedId)
+        val id = note?.id ?: manageNotesUseCase.uploadedNoteId(openedId) ?: openedId
         if (note == null) {
             // A temporary id is about to get its real one.
             if (id > 0 && !state.hasUnsavedChanges()) closeEditorOfDeletedNote(id)
             return
         }
         val saved = savedDraft
-        // A title left blank stays that way while editing: the one the server gives ("New note (2)") would have to be
-        // erased to write another.
-        val current = note.draft().let { if (saved?.title?.isBlank() == true) it.copy(title = saved.title) else it }
+        // The title stays as it was written while editing: the one the server makes of it ("New note (2)" for none,
+        // without the space that has just been typed at the end) would have to be erased to go on.
+        val current = note.draft().let {
+            val asWritten = saved != null && NoteTitle.comesFrom(it.title, written = saved.title)
+            if (asWritten) it.copy(title = saved.title) else it
+        }
         val newer = current.takeIf { !state.hasUnsavedChanges() && it != saved }
         if (newer == null) {
             _uiState.update { it.copy(editingNoteId = id) }
@@ -344,8 +343,6 @@ class NotesViewModel(
                 // Room observer will pick up the cached data automatically
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }.onFailure { error ->
-                // The repository returns the cancellation as one more failure: another load is already running.
-                ensureActive()
                 val hasCachedData = _uiState.value.allNotes.isNotEmpty()
                 if (hasCachedData) {
                     logger.d { "Network failed, showing cached notes" }
@@ -454,7 +451,7 @@ class NotesViewModel(
     /** Does the editor have something that is not saved? An empty new note does not: the server rejects it. */
     private fun NotesUiState.hasUnsavedChanges(): Boolean {
         if (!isEditing) return false
-        return savedDraft?.let { it != draft() } ?: (editTitle.isNotBlank() || editContent.isNotBlank())
+        return savedDraft?.let { it != draft() } ?: !isDraftBlank
     }
 
     /**

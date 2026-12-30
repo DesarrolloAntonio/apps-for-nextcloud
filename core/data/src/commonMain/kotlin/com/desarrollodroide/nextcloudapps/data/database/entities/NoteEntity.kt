@@ -38,7 +38,10 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
     // overwrite `modified` (the server's value) until the push is confirmed.
     @ColumnInfo(defaultValue = "0")
     val localModified: Long = 0,
-    // When syncStatus == CONFLICT, the server's version stashed for the user to resolve.
+    /**
+     * The text that the server had the last time that it was seen, while the row has another one: in PENDING_UPDATE,
+     * the one that was edited here (see [serverContent]); in CONFLICT, the one that the user has to compare.
+     */
     val conflictRemoteContent: String? = null,
     val conflictRemoteEtag: String? = null,
     /**
@@ -50,8 +53,11 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
     @ColumnInfo(defaultValue = "1")
     val postAttempted: Boolean = true,
     /**
-     * The text that went out with that POST, which is how the note is recognised on the server: the draft may have
-     * changed since then, and the title is not enough (the server changes it if it is taken).
+     * The text that went out in a request that has had no answer, so the server may have it.
+     *
+     * With that POST, it is how the note is recognised on the server: the draft may have changed since then, and the
+     * title is not enough (the server changes it if it is taken). With a PUT, it tells what we wrote from what somebody
+     * else did.
      *
      * `null` if it is not known; then the current text is all there is to compare.
      */
@@ -61,7 +67,7 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
      * `favorite`), separated by commas. See `NoteFields`.
      *
      * `null` is a queued row that does not record them: it is uploaded in full, and a 412 is judged by its
-     * content alone.
+     * content alone. In a new note, they are the ones changed since its POST went out.
      */
     val pendingFields: String? = null
 )

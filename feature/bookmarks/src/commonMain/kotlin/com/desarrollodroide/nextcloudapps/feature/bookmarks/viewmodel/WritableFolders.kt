@@ -3,7 +3,6 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageSharesUseCase
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -39,14 +38,16 @@ internal class WritableFolders(
         sharedIds.map { id ->
             screen.scope.async {
                 slots.withPermit { manageShares.getFolderShares(account, id) }.onSuccess { shares ->
-                    val canWrite = shares.any { it.participant == account.username && it.canWrite }
+                    // As it is by now: the session may have learned the id of the user while this was on its way.
+                    val me = screen.account?.uid
+                    val canWrite = shares.any { it.participant == me && it.canWrite }
                     roots = if (canWrite) roots + id else roots - id
                     screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
                 }
             }
         }.awaitAll()
 
-        logger.d { "Shared with ${account.username}: $sharedIds, writable: $roots" }
+        logger.d { "Shared with ${account.uid}: $sharedIds, writable: $roots" }
         // Also when nothing is shared any more, or nothing could be read.
         screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
     }
@@ -60,25 +61,5 @@ internal class WritableFolders(
         }
 }
 
-/**
- * Can this folder be **managed** (rename, move, delete, share)? The own ones, and the ones shared with write
- * access, as on the web.
- */
-internal fun BookmarksUiState.canManage(folder: Folder): Boolean =
-    folder.userId == null || folder.userId == currentUserId || folder.id in writableSharedFolders
-
-/** Is the open folder [folderId], or inside it? */
-internal fun BookmarksUiState.isInside(folderId: Int): Boolean =
-    generateSequence(selectedFolder) { folders.find(it.parentFolder) }
-        .take(MAX_FOLDER_DEPTH)
-        .any { it.id == folderId }
-
-/** The folder with that id, at any level of the tree. */
-internal fun List<Folder>.find(folderId: Int): Folder? =
-    firstNotNullOfOrNull { if (it.id == folderId) it else it.children.orEmpty().find(folderId) }
-
 /** How many folders are asked about at the same time. */
 private const val PARALLEL_REQUESTS = 3
-
-/** A guard against a cycle in the tree, not a limit anybody reaches. */
-private const val MAX_FOLDER_DEPTH = 100

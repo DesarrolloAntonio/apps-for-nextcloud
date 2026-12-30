@@ -56,7 +56,8 @@ class BookmarksSyncManagerTest {
             bookmarksApi = fakeApi,
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
-            bookmarkTagDao = tagDao
+            bookmarkTagDao = tagDao,
+            signOutGuard = SignOutGuard()
         )
     }
 
@@ -132,6 +133,7 @@ class BookmarksSyncManagerTest {
         dao.stored.add(
             bookmarkEntity(id = 5, accountId = accId, title = "Edited", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
         )
+        fakeApi.bookmarkResponse = BookmarkResponseDTO("success", item = bookmarkDTO(5))
 
         val result = manager.pushPending(account)
 
@@ -181,6 +183,7 @@ class BookmarksSyncManagerTest {
         dao.stored.add(
             bookmarkEntity(id = 7, accountId = accId, folders = "1|2", syncStatus = BookmarksSyncStatus.PENDING_DELETE)
         )
+        fakeApi.bookmarkResponse = BookmarkResponseDTO("success", item = bookmarkDTO(7, folders = listOf(1, 2)))
 
         val result = manager.pushPending(account)
 
@@ -344,7 +347,8 @@ class BookmarksSyncManagerTest {
         val result = manager.pushPending(account)
 
         assertTrue(result.isSuccess)
-        assertEquals("work", fakeApi.lastDeletedTag) // deletes the original server name, not "job"
+        // And the new one, if the rename got there and only its answer was lost.
+        assertEquals(listOf("work", "job"), fakeApi.deletedTags)
         assertNull(tagDao.getTagByName("job", accId))
     }
 

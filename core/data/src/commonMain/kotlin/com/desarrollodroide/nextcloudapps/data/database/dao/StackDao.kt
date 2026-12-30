@@ -12,13 +12,22 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StackDao {
     @Query("SELECT * FROM stacks WHERE boardId = :boardId AND deletedAt = 0 ORDER BY `order` ASC")
-    fun observeStacksByBoardId(boardId: Int): Flow<List<StackEntity>>
-    
-    @Query("SELECT * FROM stacks WHERE boardId = :boardId AND deletedAt = 0 ORDER BY `order` ASC")
     suspend fun getStacksByBoardId(boardId: Int): List<StackEntity>
     
-    @Query("SELECT id FROM stacks")
-    suspend fun getAllStackIds(): List<Int>
+    /**
+     * Something of what is drawn on the boards has changed. Room looks at which tables a query reads, so this one is
+     * told once for each transaction, whatever it writes. The number says nothing.
+     */
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM stacks) + (SELECT COUNT(*) FROM cards) + (SELECT COUNT(*) FROM labels) + " +
+            "(SELECT COUNT(*) FROM card_label_cross_ref) + (SELECT COUNT(*) FROM assigned_users) + " +
+            "(SELECT COUNT(*) FROM attachments)"
+    )
+    fun observeChanges(): Flow<Int>
+
+    /** Also the ones that are waiting to be deleted. */
+    @Query("SELECT * FROM stacks")
+    suspend fun getAllStacks(): List<StackEntity>
 
     @Query("SELECT * FROM stacks WHERE id = :stackId")
     suspend fun getStackById(stackId: Int): StackEntity?

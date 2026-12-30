@@ -14,7 +14,10 @@ val nextcloudDomainModule = module {
         deckDomainModule,
         bookmarksDomainModule,
         newsDomainModule,
-        notesDomainModule
+        notesDomainModule,
+        tripbookDomainModule,
+        tasksDomainModule,
+        cospendDomainModule
     )
     
     factory {
@@ -26,11 +29,7 @@ val nextcloudDomainModule = module {
     factory {
         SessionUseCase(
             authRepository = get(),
-            boardRepository = get(),
-            newsRepository = get(),
-            notesRepository = get(),
-            bookmarksRepository = get(),
-            stackRepository = get(),
+            offlineModules = getAll(),
             platformData = get()
         )
     }
@@ -41,25 +40,9 @@ val nextcloudDomainModule = module {
         )
     }
 
-    factory {
-        SyncAllPendingChangesUseCase(
-            authRepository = get(),
-            observePendingChanges = get(),
-            deckSyncManager = get(),
-            notesSyncManager = get(),
-            bookmarksSyncManager = get(),
-            newsSyncManager = get()
-        )
-    }
+    factory { SyncAllPendingChangesUseCase(authRepository = get(), offlineModules = getAll()) }
 
-    factory {
-        ObservePendingOfflineChangesUseCase(
-            deckSyncManager = get(),
-            notesSyncManager = get(),
-            bookmarksSyncManager = get(),
-            newsSyncManager = get()
-        )
-    }
+    factory { ObservePendingOfflineChangesUseCase(offlineModules = getAll()) }
 
     // The iOS share extension: see usecase/share/ShareExtensionContract.kt.
     factory {

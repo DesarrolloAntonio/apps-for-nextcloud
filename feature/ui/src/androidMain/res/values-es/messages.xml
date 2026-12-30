@@ -5,6 +5,7 @@
     <string name="message_unknown_error">error desconocido</string>
     <string name="message_with_reason">%1$s: %2$s</string>
     <string name="message_server_answered">el servidor ha respondido %1$s</string>
+    <string name="message_app_not_on_server">la app no está en tu servidor, o está desactivada</string>
     <string name="message_server_not_reached">No se puede conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.</string>
 
     <!-- Boards -->
@@ -24,6 +25,7 @@
     <string name="message_board_user_not_removed">No se ha podido quitar al usuario</string>
     <string name="message_board_permissions_not_updated">No se han podido actualizar los permisos</string>
     <string name="message_board_not_transferred">No se ha podido transferir la propiedad</string>
+    <string name="message_transfer_needs_owner">Solo el propietario del tablero puede transferirlo.</string>
     <string name="message_users_not_searched">No se han podido buscar usuarios</string>
     <string name="message_activity_not_loaded">No se ha podido cargar la actividad</string>
     <string name="message_board_title_empty">El título del tablero no puede estar vacío</string>
@@ -295,6 +297,44 @@
     <string name="message_feed_not_renamed">No se ha podido cambiar el nombre del feed</string>
     <string name="message_feed_not_moved">No se ha podido mover el feed</string>
 
+    <!-- Tasks -->
+    <string name="message_showing_saved_tasks">No se ha podido sincronizar: se muestran las tareas guardadas</string>
+    <string name="message_tasks_not_loaded">No se han podido cargar las tareas</string>
+    <string name="message_task_list_not_created">No se ha podido crear la lista</string>
+    <string name="message_task_list_name_empty">La lista necesita un nombre</string>
+    <string name="message_task_list_name_taken">Ya hay una lista con ese nombre</string>
+    <string name="message_task_list_not_changed">No se ha podido cambiar la lista</string>
+    <string name="message_task_list_not_deleted">No se ha podido borrar la lista</string>
+    <string name="message_task_list_not_shared">No se ha podido cambiar con quién se comparte la lista</string>
+    <string name="message_task_list_sharees_not_loaded">No se ha podido cargar con quién se comparte la lista</string>
+    <string name="message_task_lists_not_ordered">No se ha podido guardar el orden de las listas</string>
+    <string name="message_tasks_trash_not_loaded">No se ha podido cargar la papelera</string>
+    <string name="message_tasks_trash_not_changed">No se ha podido cambiar la papelera</string>
+    <string name="message_task_restored">Recuperado</string>
+    <string name="message_task_not_exported">No se ha podido crear el archivo</string>
+    <string name="message_task_no_calendar">Tu servidor no tiene la app Calendario</string>
+    <string name="message_task_list_gone">«%1$s» ya no está en el servidor o han dejado de compartirla contigo</string>
+    <string name="message_task_title_empty">Escribe qué hay que hacer</string>
+    <string name="message_task_read_only">Esta lista es sólo de lectura</string>
+    <string name="message_task_not_on_device">Esta tarea ya no está</string>
+    <string name="message_task_repeats">Esta app no entiende cómo se repite esta tarea. Cámbiala en la web</string>
+    <string name="message_task_repeat_needs_date">Una tarea que se repite necesita una fecha</string>
+    <string name="message_task_private_not_moved">Una tarea privada no puede entrar ni salir de una lista compartida</string>
+    <string name="message_task_inside_itself">Una tarea no puede ir dentro de sí misma ni de una de sus subtareas</string>
+    <string name="message_task_delete_refused">El servidor no ha dejado borrar «%1$s»</string>
+    <string name="message_task_changed_not_deleted">«%1$s» había cambiado en el servidor, así que no se ha borrado</string>
+    <string name="message_task_not_changed">No se ha podido cambiar la tarea</string>
+    <string name="message_task_done">Hecha</string>
+    <string name="message_task_opened_again">Ya no está hecha</string>
+    <string name="message_task_duplicated">Tarea duplicada</string>
+    <string name="message_task_status_changed">Estado cambiado</string>
+    <string name="message_task_deleted">Tarea borrada</string>
+    <plurals name="message_tasks_deleted">
+        <item quantity="one">%1$d tarea borrada</item>
+        <item quantity="other">%1$d tareas borradas</item>
+    </plurals>
+    <string name="message_task_already_deleted">Ya era tarde para deshacerlo: la tarea ya está borrada</string>
+
     <!-- Notes -->
     <string name="message_showing_saved_notes">No se ha podido sincronizar: se muestran las notas guardadas</string>
     <string name="message_notes_not_loaded">No se han podido cargar las notas</string>
@@ -344,6 +384,10 @@
     <string name="message_login_wrong_password">El usuario o la contraseña no son correctos.</string>
     <string name="message_login_needs_2fa">Esta cuenta usa verificación en dos pasos. Inicia sesión desde el navegador.</string>
     <string name="message_login_not_started">No se ha podido empezar el inicio de sesión</string>
+    <plurals name="message_login_loses_changes">
+        <item quantity="one">Hay %1$d cambio hecho como %2$s que aún no se ha subido, y al entrar con esta cuenta se borra. Para conservarlo, cancela y entra como antes.</item>
+        <item quantity="other">Hay %1$d cambios hechos como %2$s que aún no se han subido, y al entrar con esta cuenta se borran. Para conservarlos, cancela y entra como antes.</item>
+    </plurals>
     <string name="message_session_not_saved">Has iniciado sesión, pero no se ha podido guardar en este dispositivo. Vuelve a intentarlo.</string>
     <string name="message_login_code_not_nextcloud">Ese código no es de inicio de sesión de Nextcloud. Para conseguir uno, abre en tu servidor Ajustes → Seguridad → Crear nueva contraseña de app.</string>
     <string name="message_login_code_damaged">Ese código de inicio de sesión de Nextcloud está incompleto o dañado. Genera otro y vuelve a escanearlo.</string>
@@ -354,4 +398,59 @@
     <string name="message_login_code_not_redeemed">No se ha podido usar ese código de inicio de sesión. Genera otro y vuelve a intentarlo.</string>
     <string name="message_login_code_not_recognised">El servidor no reconoce ese código (401).</string>
     <string name="message_login_code_not_redeemed_because">No se ha podido canjear el código (%1$s).</string>
+    <string name="message_text_too_long">Es demasiado largo: %1$s caracteres como máximo.</string>
+    <string name="message_place_name_required">Ponle un nombre al lugar</string>
+    <string name="message_folder_required">Escribe el nombre de la carpeta</string>
+    <string name="message_tag_name_required">Ponle un nombre a la etiqueta</string>
+    <string name="message_place_link_not_valid">Esa dirección web no es válida</string>
+    <string name="message_place_not_saved">No se ha podido guardar el lugar</string>
+    <string name="message_place_not_deleted">No se ha podido eliminar el lugar</string>
+    <string name="message_place_deleted">«%1$s» eliminado</string>
+    <string name="message_collection_name_required">Ponle un nombre a la colección</string>
+    <string name="message_category_name_required">Ponle un nombre a la categoría</string>
+    <string name="message_trip_name_required">Ponle un nombre al viaje</string>
+    <string name="message_trip_dates_not_valid">El viaje no puede acabar antes de empezar</string>
+    <string name="message_tripbook_change_not_saved">No se ha podido guardar el cambio</string>
+    <string name="message_tripbook_not_synced">No se ha podido sincronizar Tripbook</string>
+    <string name="message_showing_saved_tripbook">Sin conexión. Esto es lo que hay guardado en este dispositivo.</string>
+    <string name="message_photo_too_large">La foto ocupa más de 25 MB</string>
+    <string name="message_photo_not_added">No se pudo añadir la foto</string>
+    <string name="message_trip_photos_not_added">No se pudieron añadir las fotos al viaje</string>
+    <string name="message_gpx_not_read">Este archivo no se puede leer como GPX</string>
+    <string name="message_gpx_too_large">El archivo GPX es demasiado grande: 2 MB como mucho</string>
+    <plurals name="message_gpx_stops_added">
+        <item quantity="one">%1$d parada añadida del archivo GPX</item>
+        <item quantity="other">%1$d paradas añadidas del archivo GPX</item>
+    </plurals>
+    <string name="message_gpx_saved">Archivo GPX guardado</string>
+    <string name="message_gpx_not_saved">No se pudo guardar el archivo GPX</string>
+    <string name="message_no_new_trip_photos">No hay fotos nuevas</string>
+    <plurals name="message_trip_photos_added">
+        <item quantity="one">%1$d foto añadida</item>
+        <item quantity="other">%1$d fotos añadidas</item>
+    </plurals>
+    <plurals name="message_trip_photos_updated">
+        <item quantity="one">Fecha y lugar actualizados en %1$d foto</item>
+        <item quantity="other">Fecha y lugar actualizados en %1$d fotos</item>
+    </plurals>
+    <string name="message_trip_photos_up_to_date">Las fechas y los lugares de las fotos están al día</string>
+    <string name="message_place_not_found_on_the_web">No se ha encontrado nada con ese nombre</string>
+    <string name="message_tripbook_online_failed">No se pudo hacer en el servidor</string>
+    <string name="message_trip_not_downloaded">No se pudo descargar el viaje entero</string>
+    <string name="message_web_search_late">Tu servidor aún no lo ha buscado. Prueba otra vez dentro de unos minutos</string>
+    <string name="message_deleted_on_another_device">Se ha borrado en otro dispositivo</string>
+    <string name="message_cospend_not_synced">No se han podido sincronizar los gastos</string>
+    <string name="message_showing_saved_expenses">Sin conexión. Esto es lo que hay guardado en este dispositivo.</string>
+    <string name="message_expense_amount_required">Escribe cuánto ha sido</string>
+    <string name="message_expense_payer_required">Elige quién ha pagado</string>
+    <string name="message_expense_owers_required">Elige para quién ha sido</string>
+    <string name="message_expense_not_saved">No se ha podido guardar el gasto</string>
+    <string name="message_expense_is_gone">Este gasto ya no está</string>
+    <string name="message_expense_in_bin">Movido a la papelera</string>
+    <string name="message_expense_not_in_bin">Ya no está en la papelera, así que no se ha eliminado</string>
+    <string name="message_expense_not_deleted">No se ha podido eliminar el gasto</string>
+    <string name="message_project_not_allowed">No puedes hacer eso en este proyecto</string>
+    <string name="message_bin_not_loaded">No se ha podido cargar la papelera</string>
+    <string name="message_bin_not_emptied">No se ha podido vaciar la papelera</string>
+    <string name="message_bin_has_changed">La papelera no se ha vaciado: tiene algo que has recuperado o que acaba de llegar</string>
 </resources>

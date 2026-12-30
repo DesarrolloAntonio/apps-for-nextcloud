@@ -23,7 +23,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.publishSha
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcut
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
-import com.desarrollodroide.nextcloudapps.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.theme.UserTheme
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.android.ext.android.get
 
@@ -66,7 +66,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            AppTheme {
+            UserTheme {
                 val state by viewModel.state.collectAsState()
 
                 LaunchedEffect(state) {

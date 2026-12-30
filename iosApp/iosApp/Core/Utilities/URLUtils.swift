@@ -100,8 +100,8 @@ enum URLUtils {
 
 // MARK: - Date Utilities
 
-/// Centralized date formatting utilities
-enum DateUtils {
+/// The dates of the server, as the screens write them. When a card is due is told by the shared `DateUtils`.
+enum ServerDates {
     private static let iso8601Formatter = ISO8601DateFormatter()
 
     /// Parses an ISO 8601 date string.
@@ -128,42 +128,4 @@ enum DateUtils {
         formatter.timeZone = .current
         return formatter.string(from: date)
     }
-
-    /// Formats a due date the way Android draws it.
-    ///
-    /// Twin of `feature.deck.utils.DateUtils.formatDueDate` (Kotlin): **today** shows only the time
-    /// (`14:30`); any other day shows `dd/MM`. It is duplicated in Swift on purpose: the Kotlin object
-    /// has the same name as this `enum`, so calling it from here would force qualifying it by
-    /// module. If the format changes on one side, change it on the other.
-    static func formatDueDate(_ dateString: String) -> String {
-        guard let date = parseISO8601(dateString) else { return "" }
-
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.dateFormat = calendar.isDateInToday(date) ? "HH:mm" : "dd/MM"
-        return formatter.string(from: date)
-    }
-
-    /// Checks if a date string represents an overdue date
-    static func isOverdue(_ dateString: String) -> Bool {
-        // Try to parse as ISO 8601 first
-        if let date = parseISO8601(dateString) {
-            return date < Date()
-        }
-
-        // Try parsing the first 10 characters as YYYY-MM-DD
-        let shortDate = String(dateString.prefix(10))
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-
-        if let date = formatter.date(from: shortDate) {
-            // Compare with end of today
-            let calendar = Calendar.current
-            let endOfToday = calendar.startOfDay(for: Date()).addingTimeInterval(86400) // Start of tomorrow
-            return date < endOfToday
-        }
-
-        return false
-    }
-
 }

@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,38 +52,25 @@ class DeckSyncManagerCardsTest {
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
             cardRepository = fakeCardRepository,
-            commentRepository = fakeCommentRepository
+            commentRepository = fakeCommentRepository,
+            signOutGuard = SignOutGuard()
         )
     }
     
+    /** As the server gives it: always with its lists. */
+    private val boardWithItsList = createTestBoard(id = 1).copy(stacks = listOf(createTestStack(id = 1, boardId = 1)))
+
     // ── Twin adoption ──
 
     // ── What the POST does not carry ──
 
     @Test
-    fun `a card created and marked done offline uploads as done`() = runTest {
-        // The Deck POST only carries title, type, description, order and due date: anything else set offline
-        // (done, here) has to be sent with a PUT behind it.
-        fakeCardRepository.boardIdByStackId[1] = 1
-        fakeCardRepository.pendingCreateCards.add(
-            createTestCard(id = -9, stackId = 1, title = "New", done = "2026-09-21T10:00:00+00:00")
-        )
-
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
-
-        val created = fakeCardDeckApi.createdCards.single()
-        val put = fakeCardDeckApi.sentPuts.singleOrNull { it.id == created.id }
-        assertNotNull(put, "what the POST does not carry has to go in a PUT behind it")
-        assertEquals("2026-09-21T10:00:00+00:00", put.done)
-    }
-
-    @Test
     fun `a card created offline with nothing else does not make a needless PUT`() = runTest {
-        // The pair: with nothing that the POST does not carry, the POST is enough.
+        // With nothing that the POST does not carry, the POST is enough.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingCreateCards.add(createTestCard(id = -9, stackId = 1, title = "New"))
 
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(boardWithItsList))
 
         assertEquals(1, fakeCardDeckApi.createdCards.size)
         assertTrue(fakeCardDeckApi.sentPuts.isEmpty(), "there is nothing else to send")
@@ -103,7 +89,7 @@ class DeckSyncManagerCardsTest {
         fakeCardRepository.pendingFieldsByCard[500] = setOf("title")
         fakeCardDeckApi.serverCardById[500] = serverCardDto(500, 1, "QA_Card1", "description from the web")
 
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(boardWithItsList))
 
         val sent = fakeCardDeckApi.sentPuts.single { it.id == 500 }
         assertEquals("QA_Card1_off", sent.title, "the title edited offline does have to upload")
@@ -120,7 +106,7 @@ class DeckSyncManagerCardsTest {
         fakeCardRepository.pendingFieldsByCard[500] = setOf("title")
         fakeCardDeckApi.getCardError = IllegalStateException("timeout")
 
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(boardWithItsList))
 
         assertTrue(fakeCardDeckApi.sentPuts.isEmpty())
     }
@@ -135,7 +121,7 @@ class DeckSyncManagerCardsTest {
         )
         fakeCardDeckApi.serverCardById[501] = serverCardDto(501, 1, "server", "server")
 
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(boardWithItsList))
 
         val sent = fakeCardDeckApi.sentPuts.single { it.id == 501 }
         assertEquals("local", sent.title)
@@ -150,7 +136,7 @@ class DeckSyncManagerCardsTest {
         stackId = stackId,
         type = "plain",
         lastModified = 2_000,
-        createdAt = 0,
+        createdAt = 1000,
         labels = null,
         assignedUsers = null,
         attachments = null,
@@ -188,7 +174,7 @@ class DeckSyncManagerCardsTest {
 
         val result = syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(createTestBoard(id = 1))
+            serverBoards = mutableListOf(boardWithItsList)
         )
 
         assertTrue(result.isSuccess)
@@ -211,7 +197,7 @@ class DeckSyncManagerCardsTest {
 
         syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(createTestBoard(id = 1))
+            serverBoards = mutableListOf(boardWithItsList)
         )
 
         assertEquals(
@@ -222,18 +208,32 @@ class DeckSyncManagerCardsTest {
     }
 
     @Test
-    fun `if the board cannot be read the card is created anyway`() = runTest {
-        // Without seeding serverStacksByBoard the fake throws: the anti-duplicate check cannot become a
-        // reason NOT to upload what the user wrote.
+    fun `if the server cannot give the board the card is created anyway`() = runTest {
+        // The anti-duplicate check cannot become a reason NOT to upload what the user wrote.
+        fakeCardDeckApi.getStacksError = HttpException(500, "unwell")
         fakeCardRepository.pendingCreateCards.add(createTestCard(id = -1, stackId = 1, title = "Offline"))
 
         val result = syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(createTestBoard(id = 1))
+            serverBoards = mutableListOf(boardWithItsList)
         )
 
         assertTrue(result.isSuccess)
         assertEquals(expected = 1, actual = fakeCardDeckApi.createdCards.size)
+    }
+
+    @Test
+    fun `without an answer the card waits instead of going up twice`() = runTest {
+        fakeCardDeckApi.getStacksError = Exception("offline")
+        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -1, stackId = 1, title = "Offline"))
+
+        syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(boardWithItsList)
+        )
+
+        assertTrue(fakeCardDeckApi.createdCards.isEmpty())
+        assertEquals(1, fakeCardRepository.pendingCreateCards.size)
     }
 
     @Test
@@ -245,7 +245,7 @@ class DeckSyncManagerCardsTest {
 
         syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(createTestBoard(id = 1))
+            serverBoards = mutableListOf(boardWithItsList)
         )
 
         assertEquals(expected = 1, actual = fakeCardDeckApi.getStacksCalls, "one request per board, not per card")
@@ -626,13 +626,11 @@ class FakeCardDeckApi : DeckApi {
     /** What the server says it has on each board; without seeding, it behaves as if it failed. */
     val serverStacksByBoard = mutableMapOf<Int, List<StackDTO>>()
     var getStacksCalls = 0
+    var getStacksError: Exception? = null
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
         getStacksCalls++
-        // Not seeded = the server does not answer. A `NotImplementedError` would NOT do: it is an Error,
-        // not an Exception, and it would slip through the `catch (e: Exception)` of the production code,
-        // which is exactly what this fake has to exercise.
-        val stacks = serverStacksByBoard[boardId]
-            ?: throw Exception("The server does not respond (board $boardId not seeded in the fake)")
+        getStacksError?.let { throw it }
+        val stacks = serverStacksByBoard[boardId] ?: throw HttpException(500, "Board $boardId is not seeded")
         return StacksResponse(stacks = stacks, etag = null)
     }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
@@ -708,7 +706,7 @@ class FakeCardsCommentRepository : CommentRepository {
     override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
     override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 

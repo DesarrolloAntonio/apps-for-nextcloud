@@ -25,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,10 +130,7 @@ class NewsViewModel(
                 observeAccount(account)
 
                 // Sync in background (isLoading is already true from default state)
-                val synced = newsSyncManager.performFullSync(account.id)
-                // It returns the cancellation as one more failure: another account is being loaded.
-                ensureActive()
-                synced.fold(
+                newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
@@ -228,13 +224,26 @@ class NewsViewModel(
 
     /** What is drawn from Room for [account]. It lives as long as the coroutine that calls it. */
     private fun CoroutineScope.observeAccount(account: NextcloudAccount) {
+        // The one that is open is a copy: it has to follow its row, or its title stays the old one after renaming it.
         manageNewsFoldersUseCase.observeFolders(account)
-            .onEach { folders -> _uiState.update { it.copy(folders = folders) } }
+            .onEach { folders ->
+                _uiState.update { state ->
+                    val open = state.selectedFolder
+                    state.copy(folders = folders, selectedFolder = folders.find { it.id == open?.id } ?: open)
+                }
+            }
             .launchIn(this)
         // Auto-selection waits for the sync: from the cache it would pick a feed with stale unread counts.
         manageNewsFeedsUseCase.observeFeeds(account)
             .onEach { feeds ->
-                _uiState.update { it.copy(feeds = feeds, totalUnreadCount = feeds.sumOf { feed -> feed.unreadCount }) }
+                _uiState.update { state ->
+                    val open = state.selectedFeed
+                    state.copy(
+                        feeds = feeds,
+                        selectedFeed = feeds.find { it.id == open?.id } ?: open,
+                        totalUnreadCount = feeds.sumOf { it.unreadCount }
+                    )
+                }
             }
             .launchIn(this)
         // A COUNT(*) in SQL: no items loaded into memory.
@@ -247,8 +256,7 @@ class NewsViewModel(
     }
 
     /**
-     * Finds and selects the first feed with unread articles.
-     * Priority: feeds inside folders (by folder order, then feed order), then feeds without folder.
+     * Finds and selects the first feed of the sidebar with unread articles.
      * Only acts while the user has not gone anywhere: there can be cached articles to read before the sync ends.
      */
     fun autoSelectFirstUnreadFeed(): NewsFeed? {
@@ -261,35 +269,13 @@ class NewsViewModel(
         if (state.currentFilter != NewsFilter.ALL || state.selectedItem != null || state.searchQuery.isNotBlank()) {
             return null
         }
+        // With "All" and nothing selected, that is the list of the whole account: a place like any other.
+        if (state.articlesPaneVisible) return null
 
-        val folders = state.folders
-        val feeds = state.feeds
-        logger.d { "autoSelectFirstUnreadFeed: ${folders.size} folders, ${feeds.size} feeds" }
-
-        // First: look in folders (ordered by folder list order)
-        for (folder in folders) {
-            val feedInFolder = feeds
-                .filter { it.folderId == folder.id && it.unreadCount > 0 }
-                .firstOrNull()
-            if (feedInFolder != null) {
-                logger.d { "autoSelectFirstUnreadFeed: selected '${feedInFolder.title}' (unread=${feedInFolder.unreadCount}) in folder '${folder.name}'" }
-                selectFeed(feedInFolder)
-                return feedInFolder
-            }
-        }
-
-        // Then: feeds without folder
-        val feedWithoutFolder = feeds
-            .filter { it.folderId == null && it.unreadCount > 0 }
-            .firstOrNull()
-        if (feedWithoutFolder != null) {
-            logger.d { "autoSelectFirstUnreadFeed: selected root feed '${feedWithoutFolder.title}' (unread=${feedWithoutFolder.unreadCount})" }
-            selectFeed(feedWithoutFolder)
-            return feedWithoutFolder
-        }
-
-        logger.d { "autoSelectFirstUnreadFeed: no feed with unread found" }
-        return null
+        val feed = state.feedsInSidebarOrder.firstOrNull { it.unreadCount > 0 }
+        logger.d { "autoSelectFirstUnreadFeed: '${feed?.title}' of ${state.feeds.size} feeds" }
+        feed?.let(::selectFeed)
+        return feed
     }
 
     private fun refresh() {
@@ -342,9 +328,9 @@ class NewsViewModel(
                             }
                         )
                     } else {
-                        // Completes an interrupted first sync; the pull spinner covers it.
-                        syncNewsUseCase.fetchOlderItems(account)
                         _uiState.update { it.copy(isRefreshing = false) }
+                        // Completes an interrupted first sync, which can take minutes: there is data on screen.
+                        launch { syncNewsUseCase.fetchOlderItems(account) }
                     }
                 },
                 onFailure = { exception ->

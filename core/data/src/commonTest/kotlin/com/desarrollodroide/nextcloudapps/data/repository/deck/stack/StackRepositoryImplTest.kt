@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -40,7 +41,7 @@ class StackRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeDeckApi()
-        repository = StackRepositoryImpl(deckApi = api, database = db, settings = MapSettings())
+        repository = StackRepositoryImpl(api, db, MapSettings(), SignOutGuard(), transaction = db.store::transaction)
     }
 
     private fun stackDto(id: Int, boardId: Int, cards: List<CardDTO>) = StackDTO(
@@ -104,13 +105,26 @@ class StackRepositoryImplTest {
     }
 
     @Test
+    fun `offline a board downloaded without lists opens empty`() = runTest {
+        // It has been opened with network and it has no lists: that is what there is, not something missing.
+        db.store.boards[1] = deckBoard(1)
+        api.getStacksResult = StacksResponse(stacks = emptyList(), etag = null)
+        repository.getStacks(stackTestAccount, boardId = 1).getOrThrow()
+        api.getStacksError = RuntimeException("Unable to resolve host")
+
+        val result = repository.getStacks(stackTestAccount, boardId = 1)
+
+        assertEquals(emptyList(), result.getOrThrow())
+    }
+
+    @Test
     fun `what is uploaded while the board downloads is not deleted`() = runTest {
         // The answer was prepared before the upload, so neither the new list nor the new card is in it.
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1)
         db.store.cards[100] = deckCard(100, stackId = 10, title = "Deleted on the server")
         db.store.stacks[12] = deckStack(12, boardId = 1, title = "Deleted on the server")
-        val known = repository.localIdsOf(1)
+        val known = repository.asItIsNow(1)
         db.store.stacks[11] = deckStack(11, boardId = 1, title = "Just uploaded")
         db.store.cards[101] = deckCard(101, stackId = 10, title = "Just uploaded")
 
@@ -151,15 +165,15 @@ class StackRepositoryImplTest {
         db.store.cards[101] = deckCard(101, stackId = 10, lastModified = 2_000)
         db.store.cards[102] =
             deckCard(102, stackId = 10, lastModified = 1_000, syncStatus = SyncStatus.PENDING_UPDATE)
-        for (id in 100..102) db.store.attachments[id] = attachment(id, cardId = id)
+        for (id in 100..102) db.store.attachments[id to "file"] = attachment(id, cardId = id)
 
         // All three come with lastModified = 2000.
         val fromServer = listOf(stackDto(10, 1, (100..102).map { cardDto(it, stackId = 10, title = "Card $it") }))
-        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.asItIsNow(1))
 
-        assertNull(db.store.attachments[100], "the cover that was replaced is still shown")
-        assertNotNull(db.store.attachments[101], "the card has not changed: it is not worth another request")
-        assertNotNull(db.store.attachments[102], "the version of the server is not saved over a change of the user")
+        assertNull(db.store.attachments[100 to "file"], "the cover that was replaced is still shown")
+        assertNotNull(db.store.attachments[101 to "file"], "the card has not changed: it is not worth another request")
+        assertNotNull(db.store.attachments[102 to "file"], "the server does not replace a change of the user")
     }
 
     @Test
@@ -176,7 +190,7 @@ class StackRepositoryImplTest {
             stackDto(11, 1, listOf(cardDto(100, stackId = 11, title = "Comprar pan")))
         )
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.asItIsNow(1))
 
         assertNotNull(db.store.cards[100], "the card has only moved, it was not deleted")
         assertNotNull(
@@ -194,7 +208,7 @@ class StackRepositoryImplTest {
 
         val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.asItIsNow(1))
 
         assertNull(db.store.cards[100], "the server no longer has it in any stack")
         assertNull(db.store.comments[1000])
@@ -213,7 +227,7 @@ class StackRepositoryImplTest {
 
         val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.asItIsNow(1))
 
         assertNotNull(db.store.cards[-2], "it has not reached the server yet: it cannot be in its response")
     }
@@ -224,7 +238,8 @@ class StackRepositoryImplTest {
         db.store.stacks[10] = deckStack(10, boardId = 1, title = "Renamed on the train")
             .copy(syncStatus = SyncStatus.PENDING_UPDATE)
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
+        val answer = listOf(stackDto(10, 1, emptyList()))
+        repository.saveStacksInTransaction(answer, boardId = 1, known = repository.asItIsNow(1))
 
         val stack = assertNotNull(db.store.stacks[10])
         assertEquals("Renamed on the train", stack.title)
@@ -237,7 +252,8 @@ class StackRepositoryImplTest {
         db.store.stacks[10] = deckStack(10, boardId = 1)
             .copy(syncStatus = SyncStatus.PENDING_DELETE, deletedAt = 5)
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
+        val answer = listOf(stackDto(10, 1, emptyList()))
+        repository.saveStacksInTransaction(answer, boardId = 1, known = repository.asItIsNow(1))
 
         assertEquals(SyncStatus.PENDING_DELETE, db.store.stacks[10]?.syncStatus)
         assertTrue(db.stackDao().getStacksByBoardId(1).isEmpty(), "it must stay off the screen")
@@ -248,7 +264,8 @@ class StackRepositoryImplTest {
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1, title = "Old name")
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
+        val answer = listOf(stackDto(10, 1, emptyList()))
+        repository.saveStacksInTransaction(answer, boardId = 1, known = repository.asItIsNow(1))
 
         assertEquals("Stack 10", db.store.stacks[10]?.title)
     }
@@ -259,7 +276,7 @@ class StackRepositoryImplTest {
         val settings = MapSettings()
         api.getStacksResult = StacksResponse(listOf(stackDto(10, 1, emptyList())), etag = "fresh")
 
-        StackRepositoryImpl(deckApi = api, database = db, settings = settings)
+        StackRepositoryImpl(deckApi = api, database = db, settings = settings, signOutGuard = SignOutGuard())
             .getStacks(stackTestAccount, boardId = 1)
 
         assertTrue(settings.keys.none { "etag" in it }, "with it, the next load is a 304 and stays stale")
@@ -384,7 +401,7 @@ class StackRepositoryImplTest {
         val b = repository.createStack(stackTestAccount, boardId = 1, title = "B", order = 0).getOrThrow()
         val c = repository.createStack(stackTestAccount, boardId = 1, title = "C", order = 0).getOrThrow()
 
-        repository.applyLocalOrderInTransaction(boardId = 1, orderedStackIds = listOf(c.id, a.id, b.id))
+        repository.applyLocalOrder(boardId = 1, orderedStackIds = listOf(c.id, a.id, b.id))
 
         assertTrue(
             db.stackDao().getStacksByBoardId(1).map { it.title } == listOf("C", "A", "B"),

@@ -322,23 +322,21 @@ final class DeckBoardOfflineUITest: BaseUITest {
         }
     }
 
-    /// Expand the "Archived" section in the board list.
+    /// Opens the list of the archived boards. Its header is the last thing on screen and starts out under the
+    /// floating search bar, which would take the tap.
+    @discardableResult
     private func expandArchivedSection() -> Bool {
-        let archived = app.staticTexts["Archived"]
-        if archived.waitForExistence(timeout: timeout) {
-            archived.tap()
-            waitFor(mediumWait)
-            return true
-        }
-        // Try scrolling down to find it
+        let toggle = app.buttons["deck_archived_toggle"]
+        guard toggle.waitForExistence(timeout: timeout) else { return false }
         app.swipeUp()
         waitFor(0.5)
-        if archived.exists {
-            archived.tap()
+        if toggle.label == "Show" {
+            toggle.tap()
             waitFor(mediumWait)
-            return true
         }
-        return false
+        app.swipeUp()
+        waitFor(0.5)
+        return true
     }
 
     /// Closes any open sheet.

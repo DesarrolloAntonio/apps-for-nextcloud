@@ -28,7 +28,7 @@ struct CardDateRow: View {
 
     @State private var showEditor = false
 
-    private var currentDate: Date? { value.flatMap(DateUtils.parseISO8601) }
+    private var currentDate: Date? { value.flatMap(ServerDates.parseISO8601) }
 
     /// Only the due date turns red: a start date in the past just means the task has already
     /// begun.

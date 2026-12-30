@@ -63,9 +63,18 @@ object E2ETestConfig {
 
     val serverUrl: String by lazy { getArgument("e2e_server_url") }
 
-    /** Account **A**: the owner. The usual one. */
+    /**
+     * Account **A**: the owner. The usual one.
+     *
+     * With `-e e2e_as b` (or `c`) another account takes its place in the tests that only need one: the server lets each
+     * account make some ten lists an hour, and the suite of Tasks needs more.
+     */
     val accountA: Account by lazy {
-        Account(getArgument("e2e_username"), getArgument("e2e_app_password"))
+        when (InstrumentationRegistry.getArguments().getString("e2e_as")) {
+            "b" -> accountB
+            "c" -> accountC
+            else -> Account(getArgument("e2e_username"), getArgument("e2e_app_password"))
+        }
     }
 
     /** Account **B**: the recipient of the shares. */

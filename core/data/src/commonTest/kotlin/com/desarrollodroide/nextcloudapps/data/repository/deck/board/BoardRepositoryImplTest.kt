@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
@@ -13,6 +14,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.data.sync.createTestBoardDTO
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.User
@@ -43,6 +46,7 @@ class BoardRepositoryImplTest {
     private lateinit var db: FakeDeckDatabase
     private lateinit var repository: BoardRepositoryImpl
     private lateinit var api: FakeDeckApi
+    private val activityApi = StubActivityApi()
 
     @BeforeTest
     fun setup() {
@@ -50,9 +54,11 @@ class BoardRepositoryImplTest {
         api = FakeDeckApi()
         repository = BoardRepositoryImpl(
             deckApi = api,
-            activityApi = StubActivityApi(),
+            activityApi = activityApi,
             database = db,
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard(),
+            transaction = { it() }
         )
     }
 
@@ -353,7 +359,7 @@ class BoardRepositoryImplTest {
         // Without `manage` permission on a shared board the server will always say no to a rename: queued as if
         // it were "offline", the board would stay "Pending" forever, retried on every sync.
         db.store.boards[7] = deckBoard(7, title = "Original")
-        api.getBoardResult = createTestBoardDTO(7)
+        api.getBoardResult = createTestBoardDTO(7, title = "Original")
         api.updateBoardError = HttpException(403, "Forbidden")
 
         val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))
@@ -523,6 +529,19 @@ class BoardRepositoryImplTest {
         repository.fetchBoardsFromServer(account)
 
         assertEquals(listOf(null, "E1"), api.boardsIfNoneMatch)
+    }
+
+    // ── The activity of a card ──
+
+    @Test
+    fun `a card that has not gone up yet has no activity and nobody is asked for it`() = runTest {
+        val card = TempIds.next()
+        assertEquals(emptyList(), repository.getCardActivity(card).getOrThrow())
+        assertEquals(emptyList(), activityApi.cards)
+
+        UploadedIds.record(UploadedIds.DECK, card, 7)
+        repository.getCardActivity(card).getOrThrow()
+        assertEquals(listOf(7), activityApi.cards)
     }
 
     private val account = NextcloudAccount(

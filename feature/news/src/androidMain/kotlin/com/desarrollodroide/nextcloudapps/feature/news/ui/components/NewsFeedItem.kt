@@ -1,27 +1,25 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,80 +28,65 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
-import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
-import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
-import com.desarrollodroide.nextcloudapps.common.utils.compactCount
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
- * @param feed The feed to display
- * @param isSelected Whether the feed is currently selected
- * @param onClick Callback when the feed is clicked
- * @param searchResultCount When searching, shows this count instead of unreadCount. Null means no search active.
- * @param modifier Modifier for the composable
+ * A feed in the sidebar.
+ *
+ * @param searchResultCount how many of its articles the search has found, or null when nothing is being searched: then
+ *   it says how many there are to read.
+ * @param position where it falls in its folder. A loose one is a block by itself.
  */
 @Composable
 fun NewsFeedItem(
     feed: NewsFeed,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onRename: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
     searchResultCount: Int? = null,
-    position: ListGroupPosition = ListGroupPosition.Single,
-    // Like in [NewsFolderItem], the ⋮ only shows if something is wired to it.
-    onRename: (() -> Unit)? = null,
-    onMove: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    position: ListGroupPosition = ListGroupPosition.Single
 ) {
-    // When searching, use search result count; otherwise use unread count
-    val displayCount = searchResultCount ?: feed.unreadCount
-    val isSearching = searchResultCount != null
-    var menuExpanded by remember { mutableStateOf(false) }
-    val hasMenu = onRename != null || onMove != null || onDelete != null
+    val count = searchResultCount ?: feed.unreadCount
+    val colors = MaterialTheme.colorScheme
 
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        // Connected group shape so the feeds inside a folder read as one
-        // sub-block. Slightly tighter corners than the folder cards (max
-        // 20dp vs 28dp) so they still look subordinate.
+        // Tighter corners than the folder cards (20dp and not 28dp), so that the feeds inside look subordinate.
         shape = connectedListItemShape(position, fullCorner = 20.dp),
-        color = if (isSelected)
-            MaterialTheme.colorScheme.primaryContainer
-        else
-            // Lighter than the folder card (surfaceContainer) so feeds read
-            // as a recessed sub-list inside the parent.
-            MaterialTheme.colorScheme.surfaceContainerLow
+        // Lighter than the folder card, `surfaceContainer`: they read as a recessed list inside it.
+        color = if (isSelected) colors.primaryContainer else colors.surfaceContainerLow
     ) {
         ListItem(
             leadingContent = {
                 Surface(
                     modifier = Modifier.size(36.dp),
                     shape = cookieLikeShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                    color = colors.surfaceContainerHighest
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         FeedFavicon(
-                            faviconLink = feed.faviconLink,
-                            isSelected = isSelected,
-                            size = 18
+                            url = feed.faviconLink,
+                            tint = if (isSelected) colors.onPrimaryContainer else colors.primary
                         )
                     }
                 }
@@ -112,449 +95,105 @@ fun NewsFeedItem(
                 Text(
                     text = feed.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (displayCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (count > 0) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             },
-            trailingContent = if (displayCount > 0 || hasMenu) {
-                {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (displayCount > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (isSearching)
-                                    MaterialTheme.colorScheme.tertiary
-                                else
-                                    MaterialTheme.colorScheme.primary
-                            ) {
-                                Text(
-                                    text = compactCount(displayCount),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSearching)
-                                        MaterialTheme.colorScheme.onTertiary
-                                    else
-                                        MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                        if (hasMenu) {
-                            Box {
-                                IconButton(
-                                    onClick = { menuExpanded = true },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.news_feed_options),
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                AppDropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false }
-                                ) {
-                                    if (onRename != null) {
-                                        AppDropdownMenuItem(
-                                            text = stringResource(UiR.string.common_rename),
-                                            icon = Icons.Outlined.DriveFileRenameOutline,
-                                            accent = AppMenuAccent.Green,
-                                            onClick = {
-                                                menuExpanded = false
-                                                onRename()
-                                            }
-                                        )
-                                    }
-                                    if (onMove != null) {
-                                        AppDropdownMenuItem(
-                                            text = stringResource(UiR.string.common_move_to_folder),
-                                            icon = Icons.AutoMirrored.Filled.DriveFileMove,
-                                            onClick = {
-                                                menuExpanded = false
-                                                onMove()
-                                            }
-                                        )
-                                    }
-                                    if (onDelete != null) {
-                                        AppDropdownMenuItem(
-                                            text = stringResource(R.string.news_unsubscribe),
-                                            icon = Icons.Default.Delete,
-                                            isDestructive = true,
-                                            onClick = {
-                                                menuExpanded = false
-                                                onDelete()
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+            trailingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    CountPill(count, isResult = searchResultCount != null)
+                    FeedMenu(onRename, onMove, onDelete)
                 }
-            } else null,
+            },
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,
-                headlineColor = if (isSelected)
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                else
-                    MaterialTheme.colorScheme.onSurface
+                headlineColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface
             )
         )
     }
 }
 
-/**
- * @param folder The folder to display
- * @param feedsInFolder List of feeds belonging to this folder
- * @param isSelected Whether the folder is currently selected
- * @param isExpanded Whether the folder is expanded to show feeds
- * @param onFolderClick Callback when the folder is clicked
- * @param onFeedClick Callback when a feed inside the folder is clicked
- * @param selectedFeed Currently selected feed (for highlighting)
- * @param searchResultCountByFeed When searching, map of feedId to result count. Empty map means no search active.
- * @param modifier Modifier for the composable
- */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NewsFolderItem(
-    folder: NewsFolder,
-    feedsInFolder: List<NewsFeed>,
-    isSelected: Boolean,
-    isExpanded: Boolean,
-    onFolderClick: () -> Unit,
-    /**
-     * **Open** the folder, to see all its articles together. It is the long press; with
-     * [FolderTapBehavior.CHEVRON_ONLY], the tap.
-     */
-    onFolderLongClick: (() -> Unit)? = null,
-    /** The "Expand folder by tapping" setting: what a tap on the row does. */
-    tapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
-    onFeedClick: (NewsFeed) -> Unit,
-    selectedFeed: NewsFeed?,
-    searchResultCountByFeed: Map<Long, Int> = emptyMap(),
-    position: ListGroupPosition = ListGroupPosition.Single,
-    onRename: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
-    onFeedRename: ((NewsFeed) -> Unit)? = null,
-    onFeedMove: ((NewsFeed) -> Unit)? = null,
-    onFeedDelete: ((NewsFeed) -> Unit)? = null,
-    /**
-     * On the first sync the folders arrive before their feeds. While that lasts the count is not shown,
-     * because it would say "0 feeds".
-     */
-    countStillLoading: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    val isSearching = searchResultCountByFeed.isNotEmpty()
-    // When searching, show total search results for feeds in this folder
-    // Otherwise show total unread count
-    val totalUnread = if (isSearching) {
-        feedsInFolder.sumOf { searchResultCountByFeed[it.id] ?: 0 }
-    } else {
-        feedsInFolder.sumOf { it.unreadCount }
+private fun FeedMenu(onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
+    RowMenu(contentDescription = stringResource(R.string.news_feed_options)) { close ->
+        RenameMenuItem(onClick = { close(); onRename() })
+        AppDropdownMenuItem(
+            text = stringResource(UiR.string.common_move_to_folder),
+            icon = Icons.AutoMirrored.Filled.DriveFileMove,
+            onClick = { close(); onMove() }
+        )
+        AppDropdownMenuItem(
+            text = stringResource(R.string.news_unsubscribe),
+            icon = Icons.Default.Delete,
+            isDestructive = true,
+            onClick = { close(); onDelete() }
+        )
     }
-    val feedCount = feedsInFolder.size
+}
 
-    // Animated rotation for chevron
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 300),
-        label = "chevronRotation"
-    )
-
-    Column(modifier = modifier) {
-        // Main folder card: the Surface gives the shape and the container colour, and ListItem the M3
-        // heights, padding and typography.
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    // *Entire row*: a tap collapses and a long press opens.
-                    // *Chevron only*: a tap opens and the chevron handles collapsing.
-                    onClick = if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
-                        { onFolderLongClick?.invoke() ?: Unit }
-                    } else {
-                        onFolderClick
-                    },
-                    onLongClick = if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
-                        null
-                    } else {
-                        onFolderLongClick
-                    },
-                    onLongClickLabel = stringResource(UiR.string.common_open_folder)
-                ),
-            // M3 Expressive "connected list" group shape: full corners on
-            // the outer edges of the group, tight corners where it meets
-            // siblings. Reads as a single block rather than independent
-            // cards. See `connectedListItemShape` doc.
-            shape = connectedListItemShape(position),
-            color = if (isSelected)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            ListItem(
-                leadingContent = {
-                    val tile = rememberFolderTile()
-                    Surface(
-                        modifier = Modifier.size(48.dp),
-                        shape = tile.shape,
-                        color = tile.container
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = tile.onContainer,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                },
-                headlineContent = {
-                    Text(
-                        text = folder.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.RssFeed,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (countStillLoading) stringResource(R.string.news_syncing) else pluralStringResource(
-                                R.plurals.news_feed_count,
-                                feedCount,
-                                feedCount
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                trailingContent = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (totalUnread > 0) {
-                            // Pill badge with primary fill, so that the count has visual weight.
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (isSearching)
-                                    MaterialTheme.colorScheme.tertiary
-                                else
-                                    MaterialTheme.colorScheme.primary
-                            ) {
-                                Text(
-                                    text = compactCount(totalUnread),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSearching)
-                                        MaterialTheme.colorScheme.onTertiary
-                                    else
-                                        MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-
-                        // Overflow menu (rename / delete) — only shown when at least one callback is wired.
-                        if (onRename != null || onDelete != null) {
-                            Box {
-                                IconButton(
-                                    onClick = { menuExpanded = true },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.news_folder_options),
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                AppDropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false }
-                                ) {
-                                    if (onRename != null) {
-                                        AppDropdownMenuItem(
-                                            text = stringResource(UiR.string.common_rename),
-                                            icon = Icons.Outlined.DriveFileRenameOutline,
-                                            accent = AppMenuAccent.Green,
-                                            onClick = {
-                                                menuExpanded = false
-                                                onRename()
-                                            }
-                                        )
-                                    }
-                                    if (onDelete != null) {
-                                        AppDropdownMenuItem(
-                                            text = stringResource(UiR.string.common_delete),
-                                            icon = Icons.Default.Delete,
-                                            isDestructive = true,
-                                            onClick = {
-                                                menuExpanded = false
-                                                onDelete()
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
-                            IconButton(onClick = onFolderClick) {
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = stringResource(
-                                        if (isExpanded) UiR.string.common_collapse else UiR.string.common_expand
-                                    ),
-                                    modifier = Modifier.rotate(chevronRotation),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = stringResource(
-                                    if (isExpanded) UiR.string.common_collapse else UiR.string.common_expand
-                                ),
-                                modifier = Modifier.rotate(chevronRotation),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    headlineColor = if (isSelected)
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    else
-                        MaterialTheme.colorScheme.onSurface
-                )
+/** The ⋮ of a row of the sidebar, with its menu. */
+@Composable
+internal fun RowMenu(contentDescription: String, items: @Composable (close: () -> Unit) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { isOpen = true }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
-        // Show feeds in folder when expanded with animation
-        AnimatedVisibility(
-            visible = isExpanded,
-            enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
-            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(200))
-        ) {
-            Column(
-                modifier = Modifier.padding(top = 8.dp, start = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                feedsInFolder.forEachIndexed { index, feed ->
-                    val feedPosition = when {
-                        feedsInFolder.size == 1 -> ListGroupPosition.Single
-                        index == 0 -> ListGroupPosition.Top
-                        index == feedsInFolder.lastIndex -> ListGroupPosition.Bottom
-                        else -> ListGroupPosition.Middle
-                    }
-                    NewsFeedItem(
-                        feed = feed,
-                        isSelected = selectedFeed?.id == feed.id,
-                        onClick = { onFeedClick(feed) },
-                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null,
-                        position = feedPosition,
-                        onRename = onFeedRename?.let { cb -> { cb(feed) } },
-                        onMove = onFeedMove?.let { cb -> { cb(feed) } },
-                        onDelete = onFeedDelete?.let { cb -> { cb(feed) } }
-                    )
-                }
-            }
+        AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            items { isOpen = false }
         }
     }
 }
 
 @Composable
-private fun FeedFavicon(
-    faviconLink: String?,
-    isSelected: Boolean,
-    size: Int
-) {
-    val iconTint = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+internal fun RenameMenuItem(onClick: () -> Unit) {
+    AppDropdownMenuItem(
+        text = stringResource(UiR.string.common_rename),
+        icon = Icons.Outlined.DriveFileRenameOutline,
+        accent = AppMenuAccent.Green,
+        onClick = onClick
+    )
+}
 
-    if (!faviconLink.isNullOrBlank()) {
+/** The icon of the site or, without one, the one of RSS. */
+@Composable
+private fun FeedFavicon(url: String?, tint: Color) {
+    val rssIcon = @Composable {
+        Icon(
+            imageVector = Icons.Default.RssFeed,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(FAVICON_SIZE)
+        )
+    }
+    if (url.isNullOrBlank()) {
+        rssIcon()
+    } else {
         SubcomposeAsyncImage(
-            model = faviconLink,
+            model = url,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(size.dp)
-                .clip(RoundedCornerShape(4.dp)),
-            loading = {
-                RssFeedIcon(tint = iconTint, size = size)
-            },
-            error = {
-                RssFeedIcon(tint = iconTint, size = size)
-            },
-            success = {
-                SubcomposeAsyncImageContent()
-            }
+            modifier = Modifier.size(FAVICON_SIZE).clip(RoundedCornerShape(4.dp)),
+            loading = { rssIcon() },
+            error = { rssIcon() },
+            success = { SubcomposeAsyncImageContent() }
         )
-    } else {
-        RssFeedIcon(tint = iconTint, size = size)
     }
 }
 
-@Composable
-private fun RssFeedIcon(
-    tint: androidx.compose.ui.graphics.Color,
-    size: Int
-) {
-    Icon(
-        imageVector = Icons.Default.RssFeed,
-        contentDescription = null,
-        tint = tint,
-        modifier = Modifier.size(size.dp)
-    )
-}
-
-/** Picked tile (shape + colour pair) for one folder avatar. */
-private data class FolderTile(
-    val shape: androidx.compose.ui.graphics.Shape,
-    val container: androidx.compose.ui.graphics.Color,
-    val onContainer: androidx.compose.ui.graphics.Color
-)
-
-/**
- * The same tile (shape + colour) for every folder: uniform avatars keep the list calm. `secondaryContainer` gives a
- * soft, brand-tinted disk that works across themes.
- */
-@Composable
-private fun rememberFolderTile(): FolderTile {
-    val cs = MaterialTheme.colorScheme
-    return FolderTile(
-        shape = cookieLikeShape,
-        container = cs.secondaryContainer,
-        onContainer = cs.onSecondaryContainer
-    )
-}
+private val FAVICON_SIZE = 18.dp
 
 /** Asymmetric rounded shape that approximates the M3 Expressive `Cookie4Sided` at small avatar sizes. */
-private val cookieLikeShape: Shape = RoundedCornerShape(
+internal val cookieLikeShape: Shape = RoundedCornerShape(
     topStart = CornerSize(18.dp),
     topEnd = CornerSize(14.dp),
     bottomEnd = CornerSize(18.dp),

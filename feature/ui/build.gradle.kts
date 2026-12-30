@@ -12,10 +12,11 @@ kotlin {
             api(libs.haze)
             api(libs.haze.materials)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.koin.compose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
+            implementation(libs.ktor.client.android)
             implementation(libs.multiplatform.markdown.renderer.m3)
+            implementation(libs.androidx.activity.compose)
             // ShortcutManagerCompat: the Direct Share shortcuts of the share sheets.
             implementation(libs.androidx.core.ktx)
         }

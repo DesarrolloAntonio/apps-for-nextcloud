@@ -32,7 +32,7 @@ class ExportShareDestinationsUseCase(
         // Only boards that can be written to: in a read-only one the server rejects
         // the card (same filter as the Android sheet).
         val boards = observeBoards.observeAvailableBoards().first()
-            .filter { it.deletedAt == 0 && (it.permissions.edit || it.owner.uid == account.username) }
+            .filter { it.deletedAt == 0 && (it.permissions.edit || it.owner.uid == account.uid) }
             .map { board ->
                 val stacks = observeBoards.observeStacks(board.id).first()
                     .filter { it.deletedAt == 0 }
@@ -52,7 +52,7 @@ class ExportShareDestinationsUseCase(
         val notes = getNotes.observeNotes(account).first()
         val categories = notes.map { it.category }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
 
-        val folders = flattenOwnFolders(manageFolders.observeFolders(account).first(), account.username)
+        val folders = flattenOwnFolders(manageFolders.observeFolders(account).first(), account.uid)
 
         return ShareDestinations(
             account = account.shareKey(),
@@ -66,13 +66,13 @@ class ExportShareDestinationsUseCase(
     }
 
     /** Own folders as a flattened tree (shared ones may not allow writing). */
-    private fun flattenOwnFolders(folders: List<Folder>, username: String, depth: Int = 0): List<ShareFolder> =
+    private fun flattenOwnFolders(folders: List<Folder>, me: String, depth: Int = 0): List<ShareFolder> =
         folders.flatMap { folder ->
-            if (folder.userId != null && folder.userId != username) {
+            if (folder.userId != null && folder.userId != me) {
                 emptyList()
             } else {
                 listOf(ShareFolder(folder.id, folder.title, depth)) +
-                    flattenOwnFolders(folder.children.orEmpty(), username, depth + 1)
+                    flattenOwnFolders(folder.children.orEmpty(), me, depth + 1)
             }
         }
 }

@@ -3,33 +3,36 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,57 +44,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.TabItems
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ActivityKind
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.activityKindOf
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 
+/**
+ * What has been done in a card or in a board, the newest first.
+ *
+ * @param header what goes above, inside the scroll of this tab.
+ */
 @Composable
 fun ActivityTabContent(
-    /**
-     * What goes ABOVE the tab content (header, main action and the tabs themselves), drawn INSIDE
-     * this tab's scroll.
-     *
-     * This is deliberate: if the header lives outside, it stays pinned and only the part below
-     * scrolls, which on a phone is a small window. Drawn in here, the whole page scrolls and the
-     * header moves up with it. Each tab has its own scroll, so each one has to draw it.
-     */
-    header: @Composable () -> Unit = {},
-    /**
-     * The tab's scroll state, hoisted: each tab keeps its position when you switch to another
-     * and back.
-     */
-    listState: androidx.compose.foundation.lazy.LazyListState =
-        androidx.compose.foundation.lazy.rememberLazyListState(),
-    activities: List<Activity>,
-    isLoading: Boolean,
-    /** Loading failed; an empty list does not mean "there is none". */
-    loadFailed: Boolean = false
+    activity: TabItems<Activity>,
+    listState: LazyListState = rememberLazyListState(),
+    header: @Composable () -> Unit = {}
 ) {
+    val entries = activity.items
     // A single list with the header first. The states (loading, no activity) go inside it rather than in an early
     // `return`, which would leave the screen without header, tabs and back arrow.
     LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
         item { header() }
-
         when {
-            isLoading -> item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            activities.isEmpty() -> item { EmptyActivityState(loadFailed) }
+            activity.showsSpinner -> item { TabSpinner() }
+            entries.isEmpty() -> item { EmptyActivity(activity.loadFailed) }
             else -> {
                 item {
                     Text(
@@ -101,46 +90,37 @@ fun ActivityTabContent(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
                     )
                 }
-
-                itemsIndexed(
-                    items = activities,
-                    key = { _, activity -> activity.activityId }
-                ) { index, activity ->
+                itemsIndexed(items = entries, key = { _, entry -> entry.activityId }) { index, entry ->
                     ActivityItem(
-                        activity = activity,
-                        isLast = index == activities.lastIndex,
+                        activity = entry,
+                        isLast = index == entries.lastIndex,
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .animateItem()
                     )
                 }
-
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
         }
     }
 }
 
+/** While what a tab shows arrives for the first time. */
 @Composable
-private fun EmptyActivityState(loadFailed: Boolean = false) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
+internal fun TabSpinner() {
+    Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun EmptyActivity(loadFailed: Boolean) {
+    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
         Card(
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(32.dp)
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.History,
                     contentDescription = null,
@@ -174,19 +154,9 @@ private fun EmptyActivityState(loadFailed: Boolean = false) {
 /**
  * One timeline entry: the clover shape with the icon of what happened, the line joining it to the next one, and
  * beside it what was done and when.
- *
- * The icon comes from the sentence text, not from a server field: the API sends `icon` as a URL and `type` as plain
- * "deck", so neither tells a comment from a move.
  */
 @Composable
-private fun ActivityItem(
-    activity: Activity,
-    isLast: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val whenText = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }?.asString().orEmpty()
-    val icon = remember(activity.subject) { activityIcon(activity.subject) }
-
+private fun ActivityItem(activity: Activity, isLast: Boolean, modifier: Modifier = Modifier) {
     // `IntrinsicSize.Min` so the left column knows the height of the text on the right: without it
     // the `weight(1f)` of the line is zero (there is no height to share) and the timeline
     // collapses into a row of loose icons.
@@ -201,20 +171,7 @@ private fun ActivityItem(
                 .width(38.dp)
                 .fillMaxHeight()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(ExpressiveShape.Clover.asShape())
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            ActivityIcon(remember(activity) { activityKindOf(activity.icon, activity.subject) })
             if (!isLast) {
                 Box(
                     modifier = Modifier
@@ -239,9 +196,9 @@ private fun ActivityItem(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (whenText.isNotBlank()) {
+            remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }?.let {
                 Text(
-                    text = whenText,
+                    text = it.asString(),
                     modifier = Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,6 +207,42 @@ private fun ActivityItem(
         }
     }
 }
+
+@Composable
+private fun ActivityIcon(kind: ActivityKind) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(ExpressiveShape.Clover.asShape())
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = kind.icon,
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    }
+}
+
+private val ActivityKind.icon: ImageVector
+    get() = when (this) {
+        ActivityKind.COMMENT -> Icons.Outlined.ChatBubbleOutline
+        ActivityKind.ATTACHMENT -> Icons.Outlined.AttachFile
+        ActivityKind.LABEL -> Icons.AutoMirrored.Outlined.Label
+        ActivityKind.CREATED -> Icons.Outlined.Add
+        ActivityKind.DELETED -> Icons.Outlined.Delete
+        ActivityKind.ARCHIVED -> Icons.Outlined.Archive
+        ActivityKind.RESTORED -> Icons.Outlined.History
+        ActivityKind.MOVED -> Icons.AutoMirrored.Outlined.DriveFileMove
+        ActivityKind.RENAMED, ActivityKind.CHANGED -> Icons.Outlined.Edit
+        ActivityKind.DESCRIPTION -> Icons.AutoMirrored.Outlined.Notes
+        ActivityKind.DUE_DATE -> Icons.Outlined.Event
+        ActivityKind.DONE -> Icons.Outlined.Check
+        ActivityKind.ASSIGNED -> Icons.Outlined.Group
+        ActivityKind.OTHER -> Icons.Outlined.Bolt
+    }
 
 /**
  * Removes the trailing "… in list X on board Y" from the sentence.
@@ -263,21 +256,14 @@ private fun trimCardContext(subject: String): String =
         .replace(Regex("\\s+on board .+$"), "")
         .trim()
 
-/** Which icon an activity gets, deduced from its own sentence. */
-private fun activityIcon(subject: String): ImageVector {
-    val s = subject.lowercase()
-    return when {
-        "comment" in s -> Icons.Outlined.ChatBubbleOutline
-        "attachment" in s || "file" in s -> Icons.Outlined.AttachFile
-        "due date" in s -> Icons.Outlined.Event
-        "label" in s -> Icons.AutoMirrored.Outlined.Label
-        "description" in s -> Icons.AutoMirrored.Outlined.Notes
-        "done" in s -> Icons.Outlined.Check
-        "moved" in s -> Icons.AutoMirrored.Outlined.DriveFileMove
-        "created" in s -> Icons.Outlined.Add
-        "renamed" in s || "title" in s -> Icons.Outlined.Edit
-        "archiv" in s -> Icons.Outlined.Archive
-        "assign" in s -> Icons.Outlined.Group
-        else -> Icons.Outlined.Bolt
-    }
+@ThemePreviews
+@Composable
+private fun ActivityPreview() {
+    AppTheme { ActivityTabContent(TabItems(DeckPreviewData.activities)) }
+}
+
+@ThemePreviews
+@Composable
+private fun ActivityNotLoadedPreview() {
+    AppTheme { ActivityTabContent(TabItems(loadFailed = true)) }
 }

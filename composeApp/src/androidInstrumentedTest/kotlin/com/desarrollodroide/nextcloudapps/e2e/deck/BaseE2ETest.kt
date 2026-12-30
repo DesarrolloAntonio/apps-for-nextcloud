@@ -521,16 +521,16 @@ abstract class BaseE2ETest {
     }
 
     protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? {
-        device.wait(Until.hasObject(By.textContains(boardName)), 3_000)
+        waitUntilShown(By.textContains(boardName), 3_000)
         // A row under the top bar cannot be tapped: it does not count as found. Nor does one that the list has drawn
         // again since it was found: measuring it throws.
         device.findObjects(By.textContains(boardName)).firstOrNull {
             runCatching { it.visibleBounds.centerY() }.getOrDefault(0) > device.displayHeight * 0.14
-        }?.let { return it }
+        }?.let { return clearOfTheBottom(it, By.textContains(boardName)) }
         // An earlier search may have left the list at the end.
         repeat(maxScrolls) {
             if (device.hasObject(By.textContains("Search boards"))) return@repeat
-            device.findObject(By.scrollable(true))?.scroll(Direction.UP, 0.8f)
+            listOnScreen()?.scroll(Direction.UP, 0.8f)
             device.waitForIdle(500)
         }
         return findScrolling(By.textContains(boardName), maxScrolls)
@@ -545,8 +545,8 @@ abstract class BaseE2ETest {
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 12
     ): UiObject2? {
-        device.wait(Until.findObject(selector), 3_000)?.let { return clearOfGestureBar(it, selector) }
-        val scrollable = device.findObject(By.scrollable(true))
+        findOnScreen(selector, 3_000)?.let { return clearOfTheBottom(it, selector) }
+        val scrollable = listOnScreen()
         repeat(maxScrolls) {
             if (scrollable == null) {
                 device.swipe(
@@ -557,17 +557,44 @@ abstract class BaseE2ETest {
                 scrollable.scroll(Direction.DOWN, 0.8f)
             }
             // It waits a little: right after a scroll the accessibility tree is still the previous one.
-            device.wait(Until.findObject(selector), 700)?.let { return clearOfGestureBar(it, selector) }
+            findOnScreen(selector, 700)?.let { return clearOfTheBottom(it, selector) }
         }
         return null
     }
 
-    /** What ends up at the very bottom is under the system's gesture bar, which takes the tap: the list goes up a bit. */
-    private fun clearOfGestureBar(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
-        if (found.visibleCenter.y < device.displayHeight * 0.95) return found
-        device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.2f)
+    /**
+     * Expand the Archived boards section.
+     * Scrolls down if the section is not immediately visible.
+     */
+    protected fun expandArchivedSection(): Boolean {
+        // The *Archived* section sits at the END of the board list and the test account accumulates quite a few
+        // boards. `findScrolling` scrolls until it finds the section or the list runs out.
+        repeat(3) {
+            if (device.hasObject(By.desc("Collapse"))) return true
+            val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
+            archivedSection.click()
+            // The list may be still moving after a scroll, and then the tap falls beside the section.
+            if (waitUntilShown(By.desc("Collapse"), 3_000)) return true
+        }
+        return false
+    }
+
+    /**
+     * What scrolls on the screen. The list goes under the top bar, and a finger that starts on the bar does not move it:
+     * the usual margin of a gesture, 10 %, falls right there, and the list could go down but never back up.
+     */
+    protected fun listOnScreen(): UiObject2? =
+        device.findObject(By.scrollable(true))?.apply { setGestureMarginPercentage(0.15f) }
+
+    /**
+     * What ends up at the bottom is under the "+" button or the system's gesture bar, which take the tap: the list goes
+     * up a bit.
+     */
+    private fun clearOfTheBottom(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
+        if (found.visibleCenter.y < device.displayHeight * 0.85) return found
+        listOnScreen()?.scroll(Direction.DOWN, 0.2f)
         waitFor(500)
-        return device.wait(Until.findObject(selector), 2_000) ?: found
+        return findOnScreen(selector, 2_000) ?: found
     }
 
     /**
@@ -601,6 +628,17 @@ abstract class BaseE2ETest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
         }
+    }
+
+    /** Like `device.wait(Until.findObject(what), timeout)`, but it looks at the screen each time and not at the copy. */
+    private fun findOnScreen(what: BySelector, timeout: Long): UiObject2? {
+        val limit = System.currentTimeMillis() + timeout
+        do {
+            readTheScreenAgain()
+            device.findObject(what)?.let { return it }
+            Thread.sleep(200)
+        } while (System.currentTimeMillis() < limit)
+        return null
     }
 
     /** Like `device.wait(Until.hasObject(what), timeout)`, but it looks at the screen each time and not at the copy. */

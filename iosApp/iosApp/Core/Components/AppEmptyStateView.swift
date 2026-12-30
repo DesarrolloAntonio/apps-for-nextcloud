@@ -1,3 +1,4 @@
+import ComposeApp
 import SwiftUI
 
 // MARK: - App Empty State View
@@ -40,7 +41,7 @@ struct AppEmptyStateView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: icon)
+            SwiftUI.Label(title, systemImage: icon)
         } description: {
             Text(description)
         } actions: {
@@ -60,6 +61,18 @@ struct AppEmptyStateView: View {
 // MARK: - Predefined Empty States
 
 extension AppEmptyStateView {
+    /// In the place of a list that could not be loaded, when there is nothing saved to show. Not an empty state: the
+    /// user may have a lot on the server, so nothing is offered but trying again.
+    static func loadFailed(_ reason: UiText?, onRetry: @escaping () -> Void) -> AppEmptyStateView {
+        AppEmptyStateView(
+            icon: "wifi.slash",
+            title: AppStrings.couldNotLoad,
+            description: reason?.localized ?? "",
+            actionTitle: AppStrings.retry,
+            onAction: onRetry
+        )
+    }
+
     /// Empty state for boards list
     static func noBoards(accentColor: Color? = nil, onCreate: @escaping () -> Void) -> AppEmptyStateView {
         AppEmptyStateView(

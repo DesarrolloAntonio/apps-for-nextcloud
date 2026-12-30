@@ -30,6 +30,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.UNKNOWN_ERROR -> R.string.message_unknown_error
     UiMessage.WITH_REASON -> R.string.message_with_reason
     UiMessage.SERVER_ANSWERED -> R.string.message_server_answered
+    UiMessage.APP_NOT_ON_SERVER -> R.string.message_app_not_on_server
     UiMessage.SERVER_NOT_REACHED -> R.string.message_server_not_reached
     UiMessage.BOARDS_NOT_SYNCED -> R.string.message_boards_not_synced
     UiMessage.BOARDS_NOT_REFRESHED -> R.string.message_boards_not_refreshed
@@ -47,6 +48,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.BOARD_USER_NOT_REMOVED -> R.string.message_board_user_not_removed
     UiMessage.BOARD_PERMISSIONS_NOT_UPDATED -> R.string.message_board_permissions_not_updated
     UiMessage.BOARD_NOT_TRANSFERRED -> R.string.message_board_not_transferred
+    UiMessage.TRANSFER_NEEDS_OWNER -> R.string.message_transfer_needs_owner
     UiMessage.USERS_NOT_SEARCHED -> R.string.message_users_not_searched
     UiMessage.ACTIVITY_NOT_LOADED -> R.string.message_activity_not_loaded
     UiMessage.BOARD_TITLE_EMPTY -> R.string.message_board_title_empty
@@ -246,6 +248,39 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.FEED_NOT_DELETED -> R.string.message_feed_not_deleted
     UiMessage.FEED_NOT_RENAMED -> R.string.message_feed_not_renamed
     UiMessage.FEED_NOT_MOVED -> R.string.message_feed_not_moved
+    UiMessage.SHOWING_SAVED_TASKS -> R.string.message_showing_saved_tasks
+    UiMessage.TASKS_NOT_LOADED -> R.string.message_tasks_not_loaded
+    UiMessage.TASK_LIST_NOT_CREATED -> R.string.message_task_list_not_created
+    UiMessage.TASK_LIST_NAME_EMPTY -> R.string.message_task_list_name_empty
+    UiMessage.TASK_LIST_NAME_TAKEN -> R.string.message_task_list_name_taken
+    UiMessage.TASK_LIST_NOT_CHANGED -> R.string.message_task_list_not_changed
+    UiMessage.TASK_LIST_NOT_DELETED -> R.string.message_task_list_not_deleted
+    UiMessage.TASK_LIST_NOT_SHARED -> R.string.message_task_list_not_shared
+    UiMessage.TASK_LIST_SHAREES_NOT_LOADED -> R.string.message_task_list_sharees_not_loaded
+    UiMessage.TASK_LISTS_NOT_ORDERED -> R.string.message_task_lists_not_ordered
+    UiMessage.TASKS_TRASH_NOT_LOADED -> R.string.message_tasks_trash_not_loaded
+    UiMessage.TASKS_TRASH_NOT_CHANGED -> R.string.message_tasks_trash_not_changed
+    UiMessage.TASK_RESTORED -> R.string.message_task_restored
+    UiMessage.TASK_NOT_EXPORTED -> R.string.message_task_not_exported
+    UiMessage.TASK_NO_CALENDAR -> R.string.message_task_no_calendar
+    UiMessage.TASK_LIST_GONE -> R.string.message_task_list_gone
+    UiMessage.TASK_TITLE_EMPTY -> R.string.message_task_title_empty
+    UiMessage.TASK_READ_ONLY -> R.string.message_task_read_only
+    UiMessage.TASK_NOT_ON_DEVICE -> R.string.message_task_not_on_device
+    UiMessage.TASK_REPEATS -> R.string.message_task_repeats
+    UiMessage.TASK_REPEAT_NEEDS_DATE -> R.string.message_task_repeat_needs_date
+    UiMessage.TASK_PRIVATE_NOT_MOVED -> R.string.message_task_private_not_moved
+    UiMessage.TASK_INSIDE_ITSELF -> R.string.message_task_inside_itself
+    UiMessage.TASK_DELETE_REFUSED -> R.string.message_task_delete_refused
+    UiMessage.TASK_CHANGED_NOT_DELETED -> R.string.message_task_changed_not_deleted
+    UiMessage.TASK_NOT_CHANGED -> R.string.message_task_not_changed
+    UiMessage.TASK_DONE -> R.string.message_task_done
+    UiMessage.TASK_OPENED_AGAIN -> R.string.message_task_opened_again
+    UiMessage.TASK_DUPLICATED -> R.string.message_task_duplicated
+    UiMessage.TASK_STATUS_CHANGED -> R.string.message_task_status_changed
+    UiMessage.TASK_DELETED -> R.string.message_task_deleted
+    UiMessage.TASKS_DELETED -> R.plurals.message_tasks_deleted
+    UiMessage.TASK_ALREADY_DELETED -> R.string.message_task_already_deleted
     UiMessage.SHOWING_SAVED_NOTES -> R.string.message_showing_saved_notes
     UiMessage.NOTES_NOT_LOADED -> R.string.message_notes_not_loaded
     UiMessage.NOTE_CREATED -> R.string.message_note_created
@@ -292,6 +327,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.LOGIN_WRONG_PASSWORD -> R.string.message_login_wrong_password
     UiMessage.LOGIN_NEEDS_2FA -> R.string.message_login_needs_2fa
     UiMessage.LOGIN_NOT_STARTED -> R.string.message_login_not_started
+    UiMessage.LOGIN_LOSES_CHANGES -> R.plurals.message_login_loses_changes
     UiMessage.SESSION_NOT_SAVED -> R.string.message_session_not_saved
     UiMessage.LOGIN_CODE_NOT_NEXTCLOUD -> R.string.message_login_code_not_nextcloud
     UiMessage.LOGIN_CODE_DAMAGED -> R.string.message_login_code_damaged
@@ -302,4 +338,50 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.LOGIN_CODE_NOT_REDEEMED -> R.string.message_login_code_not_redeemed
     UiMessage.LOGIN_CODE_NOT_RECOGNISED -> R.string.message_login_code_not_recognised
     UiMessage.LOGIN_CODE_NOT_REDEEMED_BECAUSE -> R.string.message_login_code_not_redeemed_because
+    UiMessage.TEXT_TOO_LONG -> R.string.message_text_too_long
+    UiMessage.PLACE_NAME_REQUIRED -> R.string.message_place_name_required
+    UiMessage.FOLDER_REQUIRED -> R.string.message_folder_required
+    UiMessage.TAG_NAME_REQUIRED -> R.string.message_tag_name_required
+    UiMessage.PLACE_LINK_NOT_VALID -> R.string.message_place_link_not_valid
+    UiMessage.PLACE_NOT_SAVED -> R.string.message_place_not_saved
+    UiMessage.PLACE_NOT_DELETED -> R.string.message_place_not_deleted
+    UiMessage.PLACE_DELETED -> R.string.message_place_deleted
+    UiMessage.COLLECTION_NAME_REQUIRED -> R.string.message_collection_name_required
+    UiMessage.CATEGORY_NAME_REQUIRED -> R.string.message_category_name_required
+    UiMessage.TRIP_NAME_REQUIRED -> R.string.message_trip_name_required
+    UiMessage.TRIP_DATES_NOT_VALID -> R.string.message_trip_dates_not_valid
+    UiMessage.TRIPBOOK_CHANGE_NOT_SAVED -> R.string.message_tripbook_change_not_saved
+    UiMessage.TRIPBOOK_NOT_SYNCED -> R.string.message_tripbook_not_synced
+    UiMessage.SHOWING_SAVED_TRIPBOOK -> R.string.message_showing_saved_tripbook
+    UiMessage.PHOTO_TOO_LARGE -> R.string.message_photo_too_large
+    UiMessage.PHOTO_NOT_ADDED -> R.string.message_photo_not_added
+    UiMessage.TRIP_PHOTOS_NOT_ADDED -> R.string.message_trip_photos_not_added
+    UiMessage.GPX_NOT_READ -> R.string.message_gpx_not_read
+    UiMessage.GPX_TOO_LARGE -> R.string.message_gpx_too_large
+    UiMessage.GPX_STOPS_ADDED -> R.plurals.message_gpx_stops_added
+    UiMessage.GPX_SAVED -> R.string.message_gpx_saved
+    UiMessage.GPX_NOT_SAVED -> R.string.message_gpx_not_saved
+    UiMessage.NO_NEW_TRIP_PHOTOS -> R.string.message_no_new_trip_photos
+    UiMessage.TRIP_PHOTOS_ADDED -> R.plurals.message_trip_photos_added
+    UiMessage.TRIP_PHOTOS_UPDATED -> R.plurals.message_trip_photos_updated
+    UiMessage.TRIP_PHOTOS_UP_TO_DATE -> R.string.message_trip_photos_up_to_date
+    UiMessage.PLACE_NOT_FOUND_ON_THE_WEB -> R.string.message_place_not_found_on_the_web
+    UiMessage.TRIPBOOK_ONLINE_FAILED -> R.string.message_tripbook_online_failed
+    UiMessage.TRIP_NOT_DOWNLOADED -> R.string.message_trip_not_downloaded
+    UiMessage.WEB_SEARCH_LATE -> R.string.message_web_search_late
+    UiMessage.DELETED_ON_ANOTHER_DEVICE -> R.string.message_deleted_on_another_device
+    UiMessage.COSPEND_NOT_SYNCED -> R.string.message_cospend_not_synced
+    UiMessage.SHOWING_SAVED_EXPENSES -> R.string.message_showing_saved_expenses
+    UiMessage.EXPENSE_AMOUNT_REQUIRED -> R.string.message_expense_amount_required
+    UiMessage.EXPENSE_PAYER_REQUIRED -> R.string.message_expense_payer_required
+    UiMessage.EXPENSE_OWERS_REQUIRED -> R.string.message_expense_owers_required
+    UiMessage.EXPENSE_NOT_SAVED -> R.string.message_expense_not_saved
+    UiMessage.EXPENSE_IS_GONE -> R.string.message_expense_is_gone
+    UiMessage.EXPENSE_IN_BIN -> R.string.message_expense_in_bin
+    UiMessage.EXPENSE_NOT_IN_BIN -> R.string.message_expense_not_in_bin
+    UiMessage.EXPENSE_NOT_DELETED -> R.string.message_expense_not_deleted
+    UiMessage.PROJECT_NOT_ALLOWED -> R.string.message_project_not_allowed
+    UiMessage.BIN_NOT_LOADED -> R.string.message_bin_not_loaded
+    UiMessage.BIN_NOT_EMPTIED -> R.string.message_bin_not_emptied
+    UiMessage.BIN_HAS_CHANGED -> R.string.message_bin_has_changed
 }

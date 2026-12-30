@@ -53,7 +53,6 @@ class BoardContentViewModelTest {
     private lateinit var cardRepo: FakeCardRepository
     private lateinit var prefsRepo: FakeDeckPreferencesRepository
     private lateinit var syncManager: FakeSyncManager
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var commentRepo: FakeCommentRepository
     private lateinit var attachmentRepo: FakeAttachmentRepository
 
@@ -66,7 +65,6 @@ class BoardContentViewModelTest {
         cardRepo = FakeCardRepository()
         prefsRepo = FakeDeckPreferencesRepository()
         syncManager = FakeSyncManager()
-        newsRepo = MinimalFakeNewsRepository()
         commentRepo = FakeCommentRepository()
         attachmentRepo = FakeAttachmentRepository()
     }
@@ -77,7 +75,7 @@ class BoardContentViewModelTest {
     }
 
     private fun createViewModel(): BoardContentViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        val sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
         val preferencesUseCase = DeckPreferencesUseCase(prefsRepo)
         val observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         val loadBoardUseCase = LoadBoardUseCase(authRepo, stackRepo)
@@ -272,6 +270,7 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             viewModel.loadBoard(2)
+            testScheduler.advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.error, "the cancelled load is not an error")
             assertFalse(viewModel.uiState.value.initialLoadComplete, "the second one is still loading")
@@ -327,6 +326,18 @@ class BoardContentViewModelTest {
             assertEquals(1, viewModel.uiState.value.board?.id)
             assertTrue(viewModel.uiState.value.hasActiveFilters)
         }
+    }
+
+    @Test
+    fun `assigning a card to me sends the id of the server and not what I sign in with`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        authRepo.setSessionState(testAccount(username = "ana@example.com").copy(userId = "ana"))
+        viewModel.loadBoard(1)
+
+        viewModel.assignCurrentUserToCard(cardId = 1, stackId = 10)
+        viewModel.unassignCurrentUserFromCard(cardId = 1, stackId = 10)
+
+        assertEquals(listOf("+ana", "-ana"), cardRepo.assignments)
     }
 
     @Test

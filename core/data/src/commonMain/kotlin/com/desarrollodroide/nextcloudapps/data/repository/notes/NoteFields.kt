@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
-import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
@@ -23,6 +22,9 @@ internal object NoteFields {
     /** `null` = a queued row that does not record them. */
     fun parse(stored: String?): Set<String>? =
         stored?.split(",")?.filter { it.isNotBlank() }?.toSet()
+
+    /** Whether a PUT of these fields carries the text. */
+    fun sendsText(touched: Set<String>?): Boolean = touched == null || CONTENT in touched
 
     /**
      * What this edit really changes with respect to the row, added to what is already pending.
@@ -47,21 +49,29 @@ internal object NoteFields {
         } + previous.orEmpty()
     }
 
+    /** The fields in which [local] and [server] are different. */
+    fun different(local: NoteEntity, server: NoteEntity): Set<String> = buildSet {
+        if (!local.hasTitleOf(server)) add(TITLE)
+        if (local.content != server.content) add(CONTENT)
+        if (!local.isInCategoryOf(server)) add(CATEGORY)
+        if (local.favorite != server.favorite) add(FAVORITE)
+    }
+
     private val PENDING_FROM_EARLIER_VERSIONS = setOf(NotesSyncStatus.PENDING_UPDATE, NotesSyncStatus.CONFLICT)
 }
 
 /** What to do with an edit the server answered with 412. */
 internal sealed interface PreconditionOutcome {
     /** The server already has what we sent: the 412 comes from our own write. */
-    data class AlreadyApplied(val remote: Note) : PreconditionOutcome
+    data class AlreadyApplied(val remote: NoteEntity) : PreconditionOutcome
 
     /** Someone else changed fields that are not ours: ours are resent on top of their `etag`. */
-    data class Resend(val remote: Note) : PreconditionOutcome
+    data class Resend(val remote: NoteEntity) : PreconditionOutcome
 
-    data class ReadOnly(val remote: Note) : PreconditionOutcome
+    data class ReadOnly(val remote: NoteEntity) : PreconditionOutcome
 
     /** The content really collided: the user decides. */
-    data class Conflict(val remote: Note) : PreconditionOutcome
+    data class Conflict(val remote: NoteEntity) : PreconditionOutcome
 
     /**
      * The server version could not be read (the network dropped right after the 412). Parking it as a conflict
@@ -71,12 +81,13 @@ internal sealed interface PreconditionOutcome {
 }
 
 /**
- * Only the **content** can be a conflict: it is the only thing two people write at the same time that cannot be
- * merged. If another field collides, ours is resent and the other person's stays.
+ * Only the **content** can be a conflict: it is the only thing two people write at the same time that cannot be merged.
+ * If another field collides, ours is resent and the other person's stays. And it is only one if the other person did
+ * change the text: if the server still has the one ours started from, what changed was something else.
  *
  * A row with no recorded fields ([touched] `null`) is judged by its content.
  */
-internal fun resolve412(local: NoteEntity, remote: Note?, touched: Set<String>?): PreconditionOutcome {
+internal fun resolve412(local: NoteEntity, remote: NoteEntity?, touched: Set<String>?): PreconditionOutcome {
     if (remote == null) return PreconditionOutcome.RemoteUnavailable
     val fields = touched ?: setOf(NoteFields.CONTENT)
     fun same(field: String) = when (field) {
@@ -89,7 +100,8 @@ internal fun resolve412(local: NoteEntity, remote: Note?, touched: Set<String>?)
     return when {
         fields.all(::same) -> PreconditionOutcome.AlreadyApplied(remote)
         remote.readonly -> PreconditionOutcome.ReadOnly(remote)
-        NoteFields.CONTENT in fields && !same(NoteFields.CONTENT) -> PreconditionOutcome.Conflict(remote)
+        NoteFields.CONTENT in fields && !same(NoteFields.CONTENT) && remote.content != local.serverContent ->
+            PreconditionOutcome.Conflict(remote)
         else -> PreconditionOutcome.Resend(remote)
     }
 }

@@ -143,4 +143,78 @@ class DeckMigrationTest {
         }
         v5.close()
     }
+
+    /**
+     * 4 → 5: nobody wrote down that a card had been moved, so where a queued one is counts as chosen here. And a copy
+     * that was edited before being made is still a copy.
+     */
+    @Test
+    fun aQueuedCardKeepsItsPlaceAndAnEditedCopyIsStillACopy() {
+        val v4 = helper.createDatabase(version = 4)
+        v4.insertCard(syncStatus = "PENDING_UPDATE")
+        v4.execSQL("UPDATE cards SET pendingFields = 'title'")
+        v4.execSQL(
+            "INSERT INTO cards (id, stackId, title, type, `order`, archived, owner, lastModified, createdAt, " +
+                "deletedAt, commentsUnread, commentsCount, attachmentCount, overdue, cachedAt, syncStatus, " +
+                "pendingFields) " +
+                "VALUES (-5, 1, 'Copy', 'plain', 0, 0, 'alice', 0, 0, 0, 0, 0, 0, 0, 0, 'PENDING_UPDATE', 'done')"
+        )
+        v4.execSQL(
+            "INSERT INTO pending_clone_ops (tempCardId, sourceCardId, targetBoardId, targetStackId) " +
+                "VALUES (-5, 10, 1, 1)"
+        )
+        v4.close()
+
+        val v5 = helper.runMigrationsAndValidate(version = 5, migrations = listOf(DECK_MIGRATION_4_5))
+
+        val rows = v5.prepare("SELECT syncStatus, pendingFields FROM cards ORDER BY id DESC")
+        assertEquals(true, rows.step())
+        assertEquals("PENDING_UPDATE" to "title,order", rows.getText(0) to rows.getText(1))
+        assertEquals(true, rows.step())
+        assertEquals("PENDING_CLONE" to "done", rows.getText(0) to rows.getText(1))
+        rows.close()
+        v5.close()
+    }
+
+    private fun SQLiteConnection.insertAttachment(id: Int, cardId: Int, type: String, name: String) = execSQL(
+        "INSERT INTO attachments (id, cardId, type, data, lastModified, createdAt, createdBy, deletedAt, " +
+            "extendedDataFilesize) VALUES ($id, $cardId, '$type', '$name', 1, 2, 'alice', 0, 30)"
+    )
+
+    private fun SQLiteConnection.attachments(): List<String> = prepare(
+        "SELECT cardId, id, type, data, lastModified, createdAt, createdBy, extendedDataFilesize FROM attachments " +
+            "ORDER BY cardId, id, type"
+    ).use { row -> buildList { while (row.step()) add((0..7).joinToString(" ") { row.getText(it) }) } }
+
+    /**
+     * 5 → 6: the files that were here stay, and from now on two of them can have the same number. The card that had
+     * lost one is left without any, which is what makes the board ask for them again.
+     */
+    @Test
+    fun theFilesOfACardStayAndTwoCanHaveTheSameNumber() {
+        val v5 = helper.createDatabase(version = 5)
+        v5.insertCard(syncStatus = "PENDING_UPDATE")
+        v5.execSQL("UPDATE cards SET attachmentCount = 2")
+        v5.execSQL(
+            "INSERT INTO cards (id, stackId, title, type, `order`, archived, owner, lastModified, createdAt, " +
+                "deletedAt, commentsUnread, commentsCount, attachmentCount, overdue, cachedAt, syncStatus) " +
+                "VALUES (11, 1, 'It lost one', 'plain', 1, 0, 'alice', 0, 0, 0, 0, 0, 2, 0, 0, 'SYNCED')"
+        )
+        v5.insertAttachment(id = 5, cardId = 10, type = "file", name = "cover.png")
+        v5.insertAttachment(id = 6, cardId = 10, type = "deck_file", name = "list.txt")
+        v5.insertAttachment(id = 7, cardId = 11, type = "file", name = "left.png")
+        v5.close()
+
+        val v6 = helper.runMigrationsAndValidate(version = 6, migrations = listOf(DECK_MIGRATION_5_6))
+
+        val kept = listOf("10 5 file cover.png 1 2 alice 30", "10 6 deck_file list.txt 1 2 alice 30")
+        assertEquals(kept, v6.attachments())
+        v6.insertAttachment(id = 5, cardId = 10, type = "deck_file", name = "new.png")
+        assertEquals(listOf("10 5 deck_file new.png 1 2 alice 30") + kept, v6.attachments())
+        v6.prepare("SELECT syncStatus FROM cards ORDER BY id").use { row ->
+            assertEquals(true, row.step())
+            assertEquals("PENDING_UPDATE", row.getText(0))
+        }
+        v6.close()
+    }
 }

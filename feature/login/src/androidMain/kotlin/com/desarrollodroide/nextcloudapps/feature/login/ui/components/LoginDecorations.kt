@@ -16,9 +16,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
@@ -29,14 +31,20 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
 // The gradient is computed from the theme by darkening the primary color, so it works in light and
 // dark and with all nine palettes (a fixed Nextcloud blue would clash with the rest of the app).
 @Composable
-internal fun loginBackgroundBrush(): Brush {
-    val base = MaterialTheme.colorScheme.primary
-    return Brush.linearGradient(
-        colors = listOf(
-            base,
-            lerp(base, Color.Black, 0.35f),
-            lerp(base, Color.Black, 0.72f),
-        )
+internal fun loginBackgroundBrush(): Brush = Brush.linearGradient(
+    loginBackgroundColors(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary)
+)
+
+/**
+ * All that goes on it is white, the icons of the status bar too. The primary color of a dark theme is a light one, so
+ * there it starts from `inversePrimary`, which is the primary of the light theme.
+ */
+internal fun loginBackgroundColors(primary: Color, inversePrimary: Color): List<Color> {
+    val base = if (primary.luminance() <= inversePrimary.luminance()) primary else inversePrimary
+    return listOf(
+        base,
+        lerp(base, Color.Black, 0.35f),
+        lerp(base, Color.Black, 0.72f),
     )
 }
 
@@ -140,9 +148,10 @@ internal fun LogoSection() {
         )
 
         Text(
-            text = stringResource(R.string.login_deck_bookmarks_news_notes),
+            text = stringResource(R.string.login_app_names),
             fontSize = 14.sp,
-            color = Color.White.copy(alpha = 0.8f)
+            color = Color.White.copy(alpha = 0.8f),
+            textAlign = TextAlign.Center
         )
     }
 }

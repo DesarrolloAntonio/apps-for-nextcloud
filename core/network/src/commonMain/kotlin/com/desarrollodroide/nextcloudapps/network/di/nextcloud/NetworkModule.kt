@@ -1,18 +1,24 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
+import com.desarrollodroide.nextcloudapps.model.AppNotOnServerException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.api.DarwinErrorCodes
 import com.desarrollodroide.nextcloudapps.network.api.darwinErrorCode
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
+import com.desarrollodroide.nextcloudapps.network.ktor.closesSessionIfUnauthorized
 import io.ktor.http.HttpMethod
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
@@ -26,6 +32,9 @@ import co.touchlab.kermit.Logger as KermitLogger
 
 const val NEXTCLOUD_CLIENT = "NextcloudClient"
 
+/** See [createDavHttpClient]. */
+const val DAV_CLIENT = "DavClient"
+
 /**
  * Timeouts tuned for a self-hosted Nextcloud server. Tight enough to surface
  * problems quickly, loose enough to tolerate slow TLS handshakes on residential
@@ -37,6 +46,9 @@ private const val SOCKET_TIMEOUT_MS = 20_000L
 
 /** Retry transient 5xx + network exceptions with exponential backoff. */
 private const val MAX_RETRIES = 3
+
+/** The longest that a request waits, with somebody in front, because the server asks for it. */
+private const val LONGEST_WAIT_SECONDS = 10
 
 /**
  * Cross-platform HttpClient configuration shared by Android, iOS and JVM actuals.
@@ -71,11 +83,18 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
         // (b) 429 must be retried. A server can rate-limit after a dozen queued operations, and that is exactly
         // the case where waiting and trying again works. `exponentialDelay` honors the `Retry-After` header by
         // default, so whatever the server asks for is respected.
+        //
+        // (c) Unless it asks for more than a moment. A server that is being updated asks for two minutes, and with
+        // three retries whoever is saving something would wait for six. It is left for the queue.
         val idempotentMethods: Set<HttpMethod> = setOf(
-            HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete
+            HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete,
+            // The reads of WebDAV and CalDAV.
+            HttpMethod("PROPFIND"), HttpMethod("REPORT")
         )
         retryIf(maxRetries = MAX_RETRIES) { request, response ->
             if (request.method !in idempotentMethods) return@retryIf false
+            val asksFor = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull() ?: 0
+            if (asksFor > LONGEST_WAIT_SECONDS) return@retryIf false
             response.status.value in 500..599 || response.status.value == 429
         }
         retryOnExceptionIf(maxRetries = MAX_RETRIES) { request, cause ->
@@ -132,14 +151,63 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
 expect fun createPlatformHttpClient(json: Json): HttpClient
 
 /**
- * Reports every 401 to [session]. It sits in `HttpSend` to see **every real send** with its
- * headers, whichever API made it; the session decides whether the 401 was its own.
+ * The client for WebDAV and CalDAV, whose methods (`PROPFIND`, `REPORT`, `MOVE`…) the usual Android engine
+ * cannot send: `HttpURLConnection` only knows the ones of plain HTTP.
+ */
+expect fun createDavHttpClient(json: Json): HttpClient
+
+/**
+ * The engine of every client that is not for DAV. It has to be named: with two engines in the app,
+ * `HttpClient()` takes whichever is found first.
+ */
+internal expect val defaultHttpEngine: HttpClientEngineFactory<*>
+
+/**
+ * Reports every 401 to [session], except the ones that are not about it (see `unauthorizedMeansNotAllowed`). It sits in
+ * `HttpSend` to see **every real send** with its headers, whichever API made it; the session decides whether the 401
+ * was its own.
  */
 fun HttpClient.reportRejectedSessionTo(session: NextcloudNetworkSession): HttpClient = apply {
     plugin(HttpSend).intercept { request ->
         val call = execute(request)
-        if (call.response.status == HttpStatusCode.Unauthorized) {
+        if (call.response.status == HttpStatusCode.Unauthorized && request.closesSessionIfUnauthorized) {
             session.reportUnauthorized(request.headers[HttpHeaders.Authorization])
+        }
+        call
+    }
+}
+
+/**
+ * An update of the server leaves off the apps that do not support it yet, and then everything of that app is a 404 with
+ * a web page. When it is the app that says 404, about one thing, it says it in JSON.
+ *
+ * Taken for the same, whatever is waiting to go up would be about things that somebody has deleted, and would be thrown
+ * away. See [AppNotOnServerException].
+ */
+fun HttpClient.failWithoutTheApp(): HttpClient = apply {
+    plugin(HttpSend).intercept { request ->
+        val call = execute(request)
+        val response = call.response
+        val isPage = response.contentType()?.match(ContentType.Application.Json) != true
+        if (response.status == HttpStatusCode.NotFound && isPage && "/apps/" in request.url.buildString()) {
+            throw AppNotOnServerException("Failed to find the app: ${response.status}")
+        }
+        call
+    }
+}
+
+/**
+ * The same with WebDAV and CalDAV, which are of the server itself. When it does not have a task or a list it says so in
+ * XML. A 404 in anything else is of somebody in between, as a proxy whose server is off, and says nothing about them.
+ */
+fun HttpClient.failWithoutDav(): HttpClient = apply {
+    plugin(HttpSend).intercept { request ->
+        val call = execute(request)
+        val response = call.response
+        val type = response.contentType()
+        val isDav = type?.match(ContentType.Application.Xml) == true || type?.match(ContentType.Text.Xml) == true
+        if (response.status == HttpStatusCode.NotFound && !isDav) {
+            throw HttpException(HttpStatusCode.ServiceUnavailable.value, "Failed to find WebDAV: ${response.status}")
         }
         call
     }
@@ -158,11 +226,15 @@ val networkModule = module {
     }
 
     single(named(NEXTCLOUD_CLIENT)) {
-        createPlatformHttpClient(get()).reportRejectedSessionTo(get())
+        createPlatformHttpClient(get()).reportRejectedSessionTo(get()).failWithoutTheApp()
+    }
+
+    single(named(DAV_CLIENT)) {
+        createDavHttpClient(get()).reportRejectedSessionTo(get()).failWithoutDav()
     }
     
     single {
-        HttpClient()
+        HttpClient(defaultHttpEngine)
     }
     
     single {
@@ -192,6 +264,8 @@ internal fun isRetryableNetworkException(cause: Throwable): Boolean {
     if (cause is kotlinx.coroutines.CancellationException) return false
     if (cause is IllegalArgumentException) return false
     if (cause is IllegalStateException) return false
+    // The server did answer. See [failWithoutTheApp].
+    if (cause is HttpException) return false
 
     // iOS. A connection that was lost (-1005) is worth another try; the rest are the same cases as below.
     cause.darwinErrorCode()?.let { code ->
@@ -212,6 +286,8 @@ internal fun isRetryableNetworkException(cause: Throwable): Boolean {
     // "Failed to connect" / "Connection refused" usually means the service isn't listening on that
     // port — retrying won't help.
     val isConnectionRefused = name.contains("ConnectException") ||
+        // The server is off, or cannot be reached from here: each try would be another CONNECT_TIMEOUT_MS.
+        name.contains("ConnectTimeout") ||
         msg.contains("Failed to connect", true) ||
         msg.contains("Connection refused", true)
     return !(isDnsFailure || isTlsFailure || isConnectionRefused)

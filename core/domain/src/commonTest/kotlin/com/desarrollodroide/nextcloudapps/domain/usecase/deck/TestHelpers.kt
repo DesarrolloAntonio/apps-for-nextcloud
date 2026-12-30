@@ -458,7 +458,7 @@ class FakeCommentRepository : CommentRepository {
     override suspend fun deletePendingComment(commentId: Int) {}
     val discardedComments = mutableListOf<Int>()
     override suspend fun discardPendingComment(commentId: Int) { discardedComments += commentId }
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
 }
 
 // ── Fake AttachmentRepository ────────────────────────────────────────
@@ -524,6 +524,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
 
     var localDataOwner: NextcloudAccount? = null
+    override suspend fun localDataOwner(): NextcloudAccount? = localDataOwner
     override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
         localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
     override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }

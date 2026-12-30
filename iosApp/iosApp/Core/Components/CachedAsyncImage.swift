@@ -1,11 +1,27 @@
 import SwiftUI
 
-// Session with 50 MB memory / 200 MB disk cache. It is the shared one, with more room: signing out empties it.
+/// The images that have been downloaded, kept on this device. Signing out empties it.
+enum ImageCache {
+    /// The shared one, with more room: 50 MB in memory and 200 MB on disk.
+    static let store: URLCache = {
+        URLCache.shared.memoryCapacity = 50 * 1024 * 1024
+        URLCache.shared.diskCapacity = 200 * 1024 * 1024
+        return .shared
+    }()
+
+    static func image(for request: URLRequest) -> UIImage? {
+        store.cachedResponse(for: request).flatMap { UIImage(data: $0.data) }
+    }
+
+    /// Whatever the server says about keeping it: Nextcloud says no by default.
+    static func keep(_ data: Data, _ response: URLResponse, for request: URLRequest) {
+        store.storeCachedResponse(CachedURLResponse(response: response, data: data), for: request)
+    }
+}
+
 private let cachedImageSession: URLSession = {
-    URLCache.shared.memoryCapacity = 50 * 1024 * 1024
-    URLCache.shared.diskCapacity = 200 * 1024 * 1024
     let config = URLSessionConfiguration.default
-    config.urlCache = .shared
+    config.urlCache = ImageCache.store
     config.requestCachePolicy = .returnCacheDataElseLoad
     return URLSession(configuration: config)
 }()
@@ -41,8 +57,7 @@ struct CachedAsyncImage<Content: View>: View {
         let request = URLRequest(url: url)
 
         // Check cache first
-        if let cached = cachedImageSession.configuration.urlCache?.cachedResponse(for: request),
-           let uiImage = UIImage(data: cached.data) {
+        if let uiImage = ImageCache.image(for: request) {
             phase = .success(Image(uiImage: uiImage))
             return
         }
@@ -54,9 +69,7 @@ struct CachedAsyncImage<Content: View>: View {
                 phase = .failure(URLError(.cannotDecodeContentData))
                 return
             }
-            // Store in cache
-            let cachedResponse = CachedURLResponse(response: response, data: data)
-            cachedImageSession.configuration.urlCache?.storeCachedResponse(cachedResponse, for: request)
+            ImageCache.keep(data, response, for: request)
 
             phase = .success(Image(uiImage: uiImage))
         } catch {

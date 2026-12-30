@@ -57,7 +57,8 @@ class DeckSyncManagerStacksTest {
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
             cardRepository = fakeCardRepository,
-            commentRepository = fakeCommentRepository
+            commentRepository = fakeCommentRepository,
+            signOutGuard = SignOutGuard()
         )
     }
     
@@ -195,7 +196,7 @@ class DeckSyncManagerStacksTest {
         
         val result = syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(board)
+            serverBoards = mutableListOf(board.copy(stacks = listOf(stack)))
         )
         
         assertTrue(result.isSuccess)
@@ -297,7 +298,7 @@ class DeckSyncManagerStacksTest {
         
         val result = syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = mutableListOf(board)
+            serverBoards = mutableListOf(board.copy(stacks = listOf(updateStack)))
         )
         
         assertTrue(result.isSuccess)

@@ -1,17 +1,28 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,9 +30,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -174,26 +186,24 @@ private fun SwipeBackground(
     }
 }
 
-@Preview(showBackground = true)
+@ThemePreviews
 @Composable
-fun SwipeableNoteCardPreview() {
-    MaterialTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
-            SwipeableNoteCard(
-                note = Note(
-                    id = 1,
-                    title = "Swipe Me",
-                    content = "Try the swipe gesture to the right or left.",
-                    category = "Tutorial",
-                    favorite = false,
-                    modified = 1_756_000_000L
-                ),
-                onClick = {},
-                onFavoriteClick = {},
-                onEditClick = {},
-                onDeleteClick = {},
-                onCategoryClick = {}
-            )
-        }
+private fun SwipeableNoteCardPreview() = AppTheme {
+    Box(modifier = Modifier.padding(16.dp)) {
+        SwipeableNoteCard(
+            note = Note(
+                id = 1,
+                title = "Swipe Me",
+                content = "Try the swipe gesture to the right or left.",
+                category = "Tutorial",
+                favorite = false,
+                modified = 1_756_000_000L
+            ),
+            onClick = {},
+            onFavoriteClick = {},
+            onEditClick = {},
+            onDeleteClick = {},
+            onCategoryClick = {}
+        )
     }
 }

@@ -9,8 +9,8 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 /**
  * The download of the WHOLE account, one for all the views that come from Room.
  *
- * 1. If the root folder hash is the one of the last full download and there is a cache, nothing has changed and it is
- *    skipped.
+ * 1. If the root folder hash is the one of the last full download, and what is in Room is what came in it, nothing has
+ *    changed and it is skipped.
  * 2. Otherwise the account is paged (folder=-1 returns every bookmark). The repository stores each page in Room, and
  *    the list follows from there.
  * 3. Only after a COMPLETE paging are the bookmarks deleted on the server pruned and the hash saved.
@@ -28,23 +28,36 @@ internal class BookmarksDownload(
     private val logger = Logger.withTag("BookmarksDownload")
 
     /**
-     * The root folder hash (`/folder/-1/hash`) as of the last complete download. If the server's is the same, nothing
-     * has changed anywhere.
+     * The last complete download: the root folder hash (`/folder/-1/hash`) and the fingerprint of what came in it.
+     *
+     * The hash alone does not tell of something added here and deleted on the web before the next download: the server
+     * is again as it was, and it would stay here for ever.
      *
      * After a partial one, it would mark Room as fully synced when it isn't. It is kept on disk per account, so that
      * reopening an unchanged account skips the download too.
      */
-    private var lastRootHash: String? = null
+    private var lastSeal: String? = null
 
     suspend fun restoreRootHash(account: NextcloudAccount) {
-        lastRootHash = manageFolders.getPersistedRootHash(account)
+        lastSeal = manageFolders.getPersistedRootHash(account)
     }
+
+    private fun sealOf(rootHash: String, bookmarks: List<Bookmark>): String {
+        // Without the ones that are only here, waiting to be created.
+        val content = bookmarks.filter { it.id > 0 }.sortedBy { it.id }
+            .joinToString("\n") { "${it.id} ${it.url} ${it.title} ${it.description} ${it.tags} ${it.folders}" }
+        return "$rootHash ${content.length} ${content.hashCode()}"
+    }
+
+    private suspend fun rootHash(account: NextcloudAccount): String? =
+        manageFolders.getFolderHash(account, folderId = ROOT_FOLDER_ID).getOrNull()
 
     /** @param stored the bookmarks in Room at each moment: some may be created while the pages arrive. */
     suspend fun run(account: NextcloudAccount, stored: () -> List<Bookmark>): Outcome {
-        val before = stored().map { it.id }.toSet()
-        val rootHash = manageFolders.getFolderHash(account, folderId = ROOT_FOLDER_ID).getOrNull()
-        if (before.isNotEmpty() && rootHash != null && rootHash == lastRootHash) {
+        val here = stored()
+        val before = here.map { it.id }.toSet()
+        val rootHash = rootHash(account)
+        if (before.isNotEmpty() && rootHash != null && sealOf(rootHash, here) == lastSeal) {
             logger.d { "Root hash unchanged ($rootHash) — skipping bookmark download" }
             return Outcome.NothingNew
         }
@@ -54,7 +67,9 @@ internal class BookmarksDownload(
         // were bookmarks left to download.
         var reachedEnd = false
         for (page in 0 until MAX_PAGES) {
-            val bookmarks = getBookmarks(account = account, page = page, limit = PAGE_SIZE)
+            // By the date they were added, which does not change. By the one of their last change, one edited between
+            // two pages would jump to the one already read, and it would be taken for deleted.
+            val bookmarks = getBookmarks(account = account, page = page, limit = PAGE_SIZE, sortBy = "added")
                 .getOrElse { return Outcome.Failed(it) }
             downloaded += bookmarks
             if (bookmarks.size < PAGE_SIZE) {
@@ -74,9 +89,14 @@ internal class BookmarksDownload(
         // while the pages were downloading.
         val createdMeanwhile = stored().map { it.id } - before
         getBookmarks.pruneBookmarksNotIn(account, downloaded.map { it.id } + createdMeanwhile)
-        lastRootHash = rootHash
-        // Null = the hash request failed: the one that was on disk stays.
-        rootHash?.let { manageFolders.setPersistedRootHash(account, it) }
+        // Null = the hash request failed: the one that was on disk stays. If it is not the same any more, the list can
+        // have some of what has changed meanwhile, and there would be no way to know that it is not up to date.
+        if (rootHash != null && rootHash == rootHash(account)) {
+            sealOf(rootHash, downloaded).let {
+                lastSeal = it
+                manageFolders.setPersistedRootHash(account, it)
+            }
+        }
         return Outcome.Downloaded(downloaded)
     }
 

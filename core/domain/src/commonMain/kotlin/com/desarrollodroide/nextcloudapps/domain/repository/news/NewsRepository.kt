@@ -57,12 +57,11 @@ interface NewsRepository {
     suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long>
 
     /**
-     * Downloads the articles **older** than the oldest one already in Room, page by page, until a short page.
-     * Returns how many it saved.
+     * Downloads the articles that a first sync left to download when it was cut short (no network, app closed),
+     * page by page and from where it was. Returns how many have come.
      *
-     * It completes a first sync that was cut short (no network, app closed): the feeds are already stored, so
-     * the initial download does not repeat, and the delta pull only brings what is modified after the newest
-     * article. Once everything is downloaded the first page comes back empty: one request per sync.
+     * The feeds are already stored, so the initial download does not repeat, and the regular sync only brings what has
+     * changed. Once everything is downloaded it asks for nothing.
      */
     suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> = Result.success(0)
 

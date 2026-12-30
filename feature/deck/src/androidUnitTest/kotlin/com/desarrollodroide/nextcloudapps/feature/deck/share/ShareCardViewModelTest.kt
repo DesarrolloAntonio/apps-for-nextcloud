@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeAuthReposit
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeBoardRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeCardRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeStackRepository
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.MinimalFakeNewsRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testBoard
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testCard
@@ -82,7 +81,7 @@ class ShareCardViewModelTest {
         isOnline: () -> Boolean = { true }
     ) = ShareCardViewModel(
         shared = shared,
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList()),
         observeBoards = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo),
         manageCards = ManageCardsUseCase(cardRepo),
         lastBoardId = lastBoardId,
@@ -139,6 +138,14 @@ class ShareCardViewModelTest {
         val ready = createViewModel().ready()
 
         assertEquals(listOf(1, 3, 4), ready.boards.map { it.id })
+    }
+
+    @Test
+    fun `whoever signs in with their email is still the owner of their boards`() = runTest {
+        authRepo.setSessionState(testAccount(username = "test@example.com").copy(userId = "testuser"))
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1).copy(permissions = Permissions(read = true)))
+
+        assertEquals(listOf(1), createViewModel().ready().boards.map { it.id })
     }
 
     @Test
