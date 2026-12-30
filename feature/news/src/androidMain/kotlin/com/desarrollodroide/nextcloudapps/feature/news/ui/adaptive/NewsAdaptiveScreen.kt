@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -17,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.shareArticle
@@ -25,8 +28,12 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MissingAppContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberAppMissing
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 
 /**
@@ -39,6 +46,21 @@ fun NewsAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val checkAgain = { viewModel.onAction(NewsUiAction.Refresh) }
+    val isChecking = state.isLoading || state.isRefreshing
+    if (rememberAppMissing(state.isAppMissing, isChecking, checkAgain)) {
+        MissingAppContent(
+            appName = stringResource(UiR.string.common_news),
+            storeId = "news",
+            icon = Icons.Filled.RssFeed,
+            accent = ExpressiveAccent.Gold,
+            isChecking = isChecking,
+            onCheckAgain = checkAgain,
+            onBackClick = onBackClick
+        )
+        return
+    }
     val scope = rememberCoroutineScope()
     val windowInfo = currentWindowAdaptiveInfo()
     val panes = rememberNewsPanes(windowInfo)

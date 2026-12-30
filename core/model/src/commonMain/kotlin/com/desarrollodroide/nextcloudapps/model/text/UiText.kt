@@ -70,10 +70,16 @@ private fun HttpException.bareStatus(): String? {
 /** The same, with [fallback] for a failure that does not say what could not be done. */
 fun Throwable.uiText(fallback: UiMessage): UiText {
     val text = uiText() ?: return fallback.text()
-    val onlyReason = text is UiText.Of &&
-        (text.message == UiMessage.SERVER_ANSWERED || text.message == UiMessage.SERVER_NOT_REACHED)
+    val onlyReason = text is UiText.Of && text.message in REASONS
     return if (onlyReason) UiMessage.WITH_REASON.text(fallback.text(), text) else text
 }
+
+/** Whether it says [message], also when it is the reason of another one. */
+fun UiText?.says(message: UiMessage): Boolean =
+    this is UiText.Of && (this.message == message || args.any { it.says(message) })
+
+/** The ones that say why, and not what could not be done. */
+private val REASONS = setOf(UiMessage.SERVER_ANSWERED, UiMessage.SERVER_NOT_REACHED, UiMessage.APP_NOT_ON_SERVER)
 
 /** How the network layer tells an HTTP error the server gave no text for: "Failed to fetch boards: 404 Not Found". */
 private val HTTP_STATUS = Regex("^Failed to [^:]+: (\\d{3}\\b[^.]*)")

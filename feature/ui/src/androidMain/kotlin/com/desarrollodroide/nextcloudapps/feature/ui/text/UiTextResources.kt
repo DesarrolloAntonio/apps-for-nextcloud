@@ -30,6 +30,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.UNKNOWN_ERROR -> R.string.message_unknown_error
     UiMessage.WITH_REASON -> R.string.message_with_reason
     UiMessage.SERVER_ANSWERED -> R.string.message_server_answered
+    UiMessage.APP_NOT_ON_SERVER -> R.string.message_app_not_on_server
     UiMessage.SERVER_NOT_REACHED -> R.string.message_server_not_reached
     UiMessage.BOARDS_NOT_SYNCED -> R.string.message_boards_not_synced
     UiMessage.BOARDS_NOT_REFRESHED -> R.string.message_boards_not_refreshed

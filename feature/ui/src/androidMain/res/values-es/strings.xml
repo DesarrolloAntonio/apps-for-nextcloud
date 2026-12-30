@@ -80,6 +80,9 @@
     <string name="common_keep_editing">Seguir editando</string>
     <string name="common_changes_need_you_hint">No se pierde nada: tu versión sigue aquí hasta que decidas.</string>
     <string name="common_check_again">Comprobar otra vez</string>
+    <string name="common_app_missing">%1$s no está en tu servidor</string>
+    <string name="common_app_missing_text">Pide a tu administrador que instale %1$s desde la tienda de apps de Nextcloud, o que la active.</string>
+    <string name="common_app_missing_store">Ver %1$s en la tienda de apps</string>
     <string name="common_discard_my_change">Descartar mi cambio</string>
     <string name="common_see_them">Verlos</string>
 

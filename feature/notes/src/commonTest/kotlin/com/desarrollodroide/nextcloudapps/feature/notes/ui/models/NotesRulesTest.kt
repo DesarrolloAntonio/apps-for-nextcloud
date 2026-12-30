@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.models
 
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.testNote
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,6 +10,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NotesRulesTest {
+
+    /** What is on the device can still be used, whatever happens to the server. */
+    @Test
+    fun `the app is missing only when there is no note to show nor to write`() {
+        val state = NotesUiState(error = UiMessage.APP_NOT_ON_SERVER.text())
+
+        assertTrue(state.isAppMissing)
+        assertFalse(state.copy(allNotes = listOf(testNote(id = 1))).isAppMissing)
+        assertFalse(state.copy(isEditing = true).isAppMissing)
+        assertFalse(state.copy(error = UiMessage.NOTES_NOT_LOADED.text()).isAppMissing)
+    }
 
     @Test
     fun `each filter counts its own notes`() {

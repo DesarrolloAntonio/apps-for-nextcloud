@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ViewKanban
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -15,12 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.activeBoards
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MissingAppContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberAppMissing
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -50,6 +57,21 @@ fun DeckAdaptiveScreen(
     val uiState by boardsListViewModel.uiState.collectAsStateWithLifecycle()
     val pendingCount by boardsListViewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val pendingItems by boardsListViewModel.pendingSyncItems.collectAsStateWithLifecycle()
+
+    val checkAgain = boardsListViewModel::refresh
+    val isChecking = uiState.isLoading || uiState.isRefreshing
+    if (rememberAppMissing(uiState.isAppMissing, isChecking, checkAgain)) {
+        MissingAppContent(
+            appName = stringResource(UiR.string.common_deck),
+            storeId = "deck",
+            icon = Icons.Filled.ViewKanban,
+            accent = ExpressiveAccent.Coral,
+            isChecking = isChecking,
+            onCheckAgain = checkAgain,
+            onBackClick = onBackClick
+        )
+        return
+    }
 
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
     val navigator = rememberListDetailPaneScaffoldNavigator<DeckDetail>(

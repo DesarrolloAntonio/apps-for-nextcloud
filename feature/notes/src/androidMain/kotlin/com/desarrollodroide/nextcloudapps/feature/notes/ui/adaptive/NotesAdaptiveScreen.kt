@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -17,12 +19,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditorActions
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MissingAppContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberAppMissing
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Notes, in the panes that fit (see [NotesLayout]). On a phone what is opened goes on top; on a tablet the sidebar
@@ -35,6 +42,21 @@ fun NotesAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val checkAgain = { viewModel.refresh() }
+    val isChecking = state.isLoading || state.isRefreshing
+    if (rememberAppMissing(state.isAppMissing, isChecking, checkAgain)) {
+        MissingAppContent(
+            appName = stringResource(UiR.string.common_notes),
+            storeId = "notes",
+            icon = Icons.AutoMirrored.Filled.StickyNote2,
+            accent = ExpressiveAccent.Sage,
+            isChecking = isChecking,
+            onCheckAgain = checkAgain,
+            onBackClick = onBackClick
+        )
+        return
+    }
     val panes = rememberNotesPanes(state.listStyle, state.isEditing)
     val overlays = rememberSaveable(saver = NotesOverlays.Saver) { NotesOverlays() }
     val isExpanded = panes.layout == NotesLayout.TWO_PANES

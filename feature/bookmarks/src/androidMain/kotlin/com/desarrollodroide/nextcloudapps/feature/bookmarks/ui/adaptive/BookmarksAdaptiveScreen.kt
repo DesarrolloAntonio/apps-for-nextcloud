@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
@@ -32,7 +35,11 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksU
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canOpen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.place
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MissingAppContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberAppMissing
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 
 /** What the detail pane can have. Which bookmarks it shows is known by the ViewModel. */
@@ -52,6 +59,21 @@ fun BookmarksAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val checkAgain = viewModel::refreshBookmarks
+    val isChecking = uiState.isLoading || uiState.isRefreshing
+    if (rememberAppMissing(uiState.isAppMissing, isChecking, checkAgain)) {
+        MissingAppContent(
+            appName = stringResource(UiR.string.common_bookmarks),
+            storeId = "bookmarks",
+            icon = Icons.Filled.Bookmark,
+            accent = ExpressiveAccent.Sky,
+            isChecking = isChecking,
+            onCheckAgain = checkAgain,
+            onBackClick = onBackClick
+        )
+        return
+    }
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
     val navigator = rememberListDetailPaneScaffoldNavigator<DetailPane>(
         scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)

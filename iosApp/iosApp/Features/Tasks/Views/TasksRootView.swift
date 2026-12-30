@@ -13,7 +13,7 @@ struct TasksRootView: View {
                 // On an iPad it takes the whole screen, without the stack of Home behind it.
                 NavigationStack {
                     WithoutListsView(model: model)
-                        .toolbar { ToolbarItem(placement: .topBarLeading) { TasksBackButton(action: onDismiss) } }
+                        .toolbar { ToolbarItem(placement: .topBarLeading) { BackToHomeButton(action: onDismiss) } }
                 }
             } else {
                 WithoutListsView(model: model)
@@ -23,18 +23,6 @@ struct TasksRootView: View {
         } else {
             TasksPhoneView(model: model)
         }
-    }
-}
-
-/// Back to Home, on an iPad.
-struct TasksBackButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
-        }
-        .accessibilityLabel("Back")
     }
 }
 

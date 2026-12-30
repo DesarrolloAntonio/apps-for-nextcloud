@@ -74,7 +74,7 @@ struct TasksSplitView: View {
         .navigationTitle("Tasks")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let onDismiss { ToolbarItem(placement: .topBarLeading) { TasksBackButton(action: onDismiss) } }
+            if let onDismiss { ToolbarItem(placement: .topBarLeading) { BackToHomeButton(action: onDismiss) } }
         }
         .refreshable { await model.refresh() }
     }

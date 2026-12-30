@@ -3,9 +3,12 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.models
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testBoard
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BoardListTest {
@@ -26,6 +29,16 @@ class BoardListTest {
         entityId = id,
         timestamp = 0
     )
+
+    /** What is on the device can still be used, whatever happens to the server. */
+    @Test
+    fun `the app is missing only when there is no board to show`() {
+        val error = UiMessage.WITH_REASON.text(UiMessage.BOARDS_NOT_SYNCED.text(), UiMessage.APP_NOT_ON_SERVER.text())
+
+        assertTrue(DeckUiState(error = error).isAppMissing)
+        assertFalse(state.copy(error = error).isAppMissing)
+        assertFalse(DeckUiState(error = UiMessage.BOARDS_NOT_SYNCED.text()).isAppMissing)
+    }
 
     @Test
     fun `without a search every board is there and the archived ones are apart`() {

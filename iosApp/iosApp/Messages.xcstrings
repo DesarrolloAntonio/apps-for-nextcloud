@@ -205,6 +205,23 @@
         }
       }
     },
+    "APP_NOT_ON_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the app isn't on your server, or it is turned off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no está en tu servidor, o está desactivada"
+          }
+        }
+      }
+    },
     "ARCHIVED_CARDS_NOT_LOADED" : {
       "extractionState" : "manual",
       "localizations" : {

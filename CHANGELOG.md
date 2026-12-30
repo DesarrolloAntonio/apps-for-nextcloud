@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0]
+
 ### Added
 - Tasks: the task lists of your Nextcloud, your own and the ones shared with you. What is for today and
   for the next days, and what can be done already. Subtasks, notes, dates, how it repeats, reminders, priority, status,
@@ -25,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did not answer, a change took up to half a minute to be seen, and was lost if the app was closed meanwhile.
 - Deck: a card that somebody else deleted comes back when a text of it had been changed here, with a connection too.
 - News: in a new device the starred articles come first, whatever their age.
+- Deck, Bookmarks, News and Notes say that the server does not have their app, or has it turned off, and where to get it.
+  Before, all there was to read was a 404.
 - The screens of all the apps share their bars, search fields, empty states and dialogs.
 
 ### Fixed
@@ -275,5 +279,6 @@ First release, on Google Play (Android). The iOS app is in this repository but n
 - Phone and tablet layouts, Material 3 theming and dark mode.
 - Sign-in with Nextcloud Login Flow v2, app passwords or a QR code.
 
-[Unreleased]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.0.0...v1.2.0
 [1.0.0]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/releases/tag/v1.0.0

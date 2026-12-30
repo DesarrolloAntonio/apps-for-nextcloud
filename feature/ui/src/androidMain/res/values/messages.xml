@@ -5,6 +5,7 @@
     <string name="message_unknown_error">unknown error</string>
     <string name="message_with_reason">%1$s: %2$s</string>
     <string name="message_server_answered">the server answered %1$s</string>
+    <string name="message_app_not_on_server">the app isn\'t on your server, or it is turned off</string>
     <string name="message_server_not_reached">The server can\'t be reached. Check your connection and try again.</string>
 
     <!-- Boards -->

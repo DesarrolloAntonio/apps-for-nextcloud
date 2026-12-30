@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.AppNotOnServerException
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.failWithoutTheApp
@@ -20,6 +21,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertIsNot
 
 /** That the server is without an app does not mean that somebody has deleted what was in it. */
 class MissingAppTest {
@@ -37,8 +40,8 @@ class MissingAppTest {
     fun `without the app a note is not taken for deleted`() = runTest {
         val api = notes(clientAnswering("text/html; charset=UTF-8"))
 
-        val onDelete = assertFailsWith<HttpException> { api.deleteNote(7) }
-        val onRead = assertFailsWith<HttpException> { api.getNote(7) }
+        val onDelete = assertFailsWith<AppNotOnServerException> { api.deleteNote(7) }
+        val onRead = assertFailsWith<AppNotOnServerException> { api.getNote(7) }
 
         assertEquals(listOf(503, 503), listOf(onDelete.statusCode, onRead.statusCode))
         assertFalse(onDelete.isServerRejection())
@@ -50,24 +53,25 @@ class MissingAppTest {
 
         api.deleteNote(7)
 
-        assertEquals(404, assertFailsWith<HttpException> { api.getNote(7) }.statusCode)
+        val onRead = assertFailsWith<HttpException> { api.getNote(7) }
+        assertEquals(404, onRead.statusCode)
+        assertIsNot<AppNotOnServerException>(onRead)
     }
 
     /** The OCS addresses are attended by the server itself, which says it in JSON too. */
     @Test
     fun `without the app nothing of its OCS API is taken for deleted`() = runTest {
-        suspend fun statusWhen(code: Int): Int {
+        suspend fun failureWhen(code: Int): HttpException {
             val body = """{"ocs":{"meta":{"status":"failure","statuscode":$code,"message":"…"},"data":[]}}"""
             val client = clientAnswering("application/json; charset=utf-8", body)
             val requests = NextcloudRequests(
                 client, { session }, "/ocs/v2.php/apps/cospend/api/v1", Logger.withTag("test"), isOcs = true
             )
-            val failure = assertFailsWith<HttpException> { requests.send("read it", HttpMethod.Get, "/projects/7") }
-            return failure.statusCode
+            return assertFailsWith<HttpException> { requests.send("read it", HttpMethod.Get, "/projects/7") }
         }
 
-        assertEquals(503, statusWhen(998))
-        assertEquals(404, statusWhen(404))
+        assertEquals(503, assertIs<AppNotOnServerException>(failureWhen(998)).statusCode)
+        assertEquals(404, failureWhen(404).statusCode)
     }
 
     @Test

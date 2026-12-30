@@ -3,56 +3,19 @@ import ComposeApp
 
 /// Why the server cannot be used, and what to do about it.
 struct UnavailableView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let availability: TripbookAvailability
     let isChecking: Bool
     let onCheckAgain: () -> Void
 
-    private static let appStore = "https://apps.nextcloud.com/apps/tripbook"
-
     var body: some View {
-        let s = MistScheme.current(colorScheme)
-        ScrollView {
-            VStack(spacing: 12) {
-                MistAppMark(
-                    palette: NextcloudApp.tripbook.mistPalette, systemImage: NextcloudApp.tripbook.icon, size: 104
-                )
-                .accessibilityHidden(true)
-                Text(title)
-                    .font(.title2.bold())
-                    .foregroundStyle(s.label)
-                    .padding(.top, 12)
-                    .accessibilityAddTraits(.isHeader)
-                Text(text)
-                    .font(.callout)
-                    .foregroundStyle(s.secondary)
-                Button(action: onCheckAgain) {
-                    Text("Check again").font(.headline).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .disabled(isChecking)
-                .padding(.top, 12)
-                if availability != .appTooOld {
-                    Button("See Tripbook in the app store") { URLUtils.open(Self.appStore) }
-                        .frame(minHeight: 44)
-                }
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .padding(.top, 36)
-            .padding(.bottom, 26)
-            .frame(maxWidth: 480)
-            .mistCard(radius: MistScheme.cardRadius)
-            .padding(.horizontal, MistScheme.pad)
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.85 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxWidth: .infinity)
-        .background { MistBackground() }
-        .navigationTitle("Tripbook")
-        .navigationBarTitleDisplayMode(.inline)
+        AppUnavailableView(
+            app: .tripbook,
+            title: title,
+            text: text,
+            offersStore: availability != .appTooOld,
+            isChecking: isChecking,
+            onCheckAgain: onCheckAgain
+        )
         .accessibilityIdentifier("tb_unavailable")
     }
 

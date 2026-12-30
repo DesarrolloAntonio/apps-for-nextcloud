@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
+import com.desarrollodroide.nextcloudapps.model.AppNotOnServerException
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.api.DarwinErrorCodes
 import com.desarrollodroide.nextcloudapps.network.api.darwinErrorCode
@@ -181,7 +182,7 @@ fun HttpClient.reportRejectedSessionTo(session: NextcloudNetworkSession): HttpCl
  * a web page. When it is the app that says 404, about one thing, it says it in JSON.
  *
  * Taken for the same, whatever is waiting to go up would be about things that somebody has deleted, and would be thrown
- * away. As a 503 it waits, like with any server that is not well.
+ * away. See [AppNotOnServerException].
  */
 fun HttpClient.failWithoutTheApp(): HttpClient = apply {
     plugin(HttpSend).intercept { request ->
@@ -189,7 +190,7 @@ fun HttpClient.failWithoutTheApp(): HttpClient = apply {
         val response = call.response
         val isPage = response.contentType()?.match(ContentType.Application.Json) != true
         if (response.status == HttpStatusCode.NotFound && isPage && "/apps/" in request.url.buildString()) {
-            throw HttpException(HttpStatusCode.ServiceUnavailable.value, "Failed to find the app: ${response.status}")
+            throw AppNotOnServerException("Failed to find the app: ${response.status}")
         }
         call
     }

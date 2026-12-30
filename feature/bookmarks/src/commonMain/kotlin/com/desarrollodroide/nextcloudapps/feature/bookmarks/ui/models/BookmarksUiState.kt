@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Share
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.says
 
 data class BookmarksUiState(
     val bookmarks: List<Bookmark> = emptyList(),
@@ -76,7 +78,11 @@ data class BookmarksUiState(
      * Being the owner is not the only way, so comparing names would leave them read-only.
      */
     val writableSharedFolders: Set<Int> = emptySet()
-)
+) {
+    /** There is nothing to show because the server does not have the app. */
+    val isAppMissing: Boolean
+        get() = totalBookmarkCount == 0 && folders.isEmpty() && error.says(UiMessage.APP_NOT_ON_SERVER)
+}
 
 enum class BookmarkSortBy {
     LAST_MODIFIED,

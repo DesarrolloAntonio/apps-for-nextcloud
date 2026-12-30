@@ -32,24 +32,11 @@ struct TripbookRootView: View {
         if let onDismiss {
             // On an iPad it takes the whole screen, without the stack of Home behind it.
             NavigationStack {
-                view.toolbar { ToolbarItem(placement: .topBarLeading) { TripbookBackButton(action: onDismiss) } }
+                view.toolbar { ToolbarItem(placement: .topBarLeading) { BackToHomeButton(action: onDismiss) } }
             }
         } else {
             view
         }
-    }
-}
-
-/// Back to Home, on an iPad.
-struct TripbookBackButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .semibold))
-        }
-        .accessibilityLabel("Back")
     }
 }
 

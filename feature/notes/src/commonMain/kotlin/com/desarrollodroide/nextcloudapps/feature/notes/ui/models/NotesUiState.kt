@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.models
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.says
 
 data class NotesUiState(
     val notes: List<Note> = emptyList(),
@@ -64,7 +66,11 @@ data class NotesUiState(
     val resolveConflictError: UiText? = null,
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.
     val listStyle: NotesListStyle = NotesListStyle.COMPACT
-)
+) {
+    /** There is nothing to show because the server does not have the app. Nor is anything being written. */
+    val isAppMissing: Boolean
+        get() = allNotes.isEmpty() && !isEditing && error.says(UiMessage.APP_NOT_ON_SERVER)
+}
 
 enum class NoteSortBy {
     LAST_MODIFIED,

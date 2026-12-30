@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.AppNotOnServerException
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
@@ -59,9 +60,9 @@ internal class NextcloudRequests(
             val answer = if (saysWhy || isOcs || refusal != null) response.textOrNothing() else ""
             refusal?.invoke(response.status, answer)?.let { throw it }
             // As with `failWithoutTheApp`: it is not about one thing that somebody has deleted, and it has to wait.
-            val status = if (isOcs && NO_SUCH_API in answer) HttpStatusCode.ServiceUnavailable else response.status
+            if (isOcs && NO_SUCH_API in answer) throw AppNotOnServerException("Failed to $what: ${response.status}")
             val reason = if (saysWhy) ". Error: $answer" else ""
-            throw HttpException(status.value, "Failed to $what: ${response.status}$reason")
+            throw HttpException(response.status.value, "Failed to $what: ${response.status}$reason")
         }
         return response
     }

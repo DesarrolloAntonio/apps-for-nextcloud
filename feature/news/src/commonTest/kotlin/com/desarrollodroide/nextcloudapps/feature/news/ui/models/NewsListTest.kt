@@ -4,9 +4,13 @@ import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.testNewsFeed
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.testNewsFolder
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.testNewsItem
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class NewsListTest {
 
@@ -21,6 +25,17 @@ class NewsListTest {
 
     private fun NewsUiState.ids(filter: NewsFilter, kept: Set<Long> = emptySet()) =
         listedItems(filter, kept).map(NewsItem::id)
+
+    /** What is on the device can still be used, whatever happens to the server. */
+    @Test
+    fun `the app is missing only when there is nothing to read`() {
+        val state = NewsUiState(error = UiMessage.APP_NOT_ON_SERVER.text())
+
+        assertTrue(state.isAppMissing)
+        assertFalse(state.copy(feeds = listOf(loose)).isAppMissing)
+        assertFalse(state.copy(items = listOf(testNewsItem(id = 1))).isAppMissing)
+        assertFalse(state.copy(error = UiMessage.NEWS_NOT_SYNCED.text()).isAppMissing)
+    }
 
     // MARK: - The sidebar
 

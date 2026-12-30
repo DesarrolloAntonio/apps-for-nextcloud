@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.says
 import com.desarrollodroide.nextcloudapps.model.text.text
 
 data class NewsUiState(
@@ -67,6 +68,10 @@ data class NewsUiState(
     /** What the screen has to tell: an [error], or that the articles may be old. */
     val notice: UiText?
         get() = error ?: UiMessage.SHOWING_SAVED_ARTICLES.text().takeIf { showingSavedArticles }
+
+    /** There is nothing to show because the server does not have the app. */
+    val isAppMissing: Boolean
+        get() = feeds.isEmpty() && items.isEmpty() && error.says(UiMessage.APP_NOT_ON_SERVER)
 
     /** Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display. */
     val visibleFolders: List<NewsFolder> by lazy {

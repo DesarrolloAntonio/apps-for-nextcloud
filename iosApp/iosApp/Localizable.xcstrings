@@ -17,6 +17,16 @@
         }
       }
     },
+    "%@ isn't on your server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está en tu servidor"
+          }
+        }
+      }
+    },
     "%@ km" : {
       "localizations" : {
         "es" : {
@@ -1003,6 +1013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ascendente"
+          }
+        }
+      }
+    },
+    "Ask your administrator to install %@ from the Nextcloud app store, or to turn it on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a tu administrador que instale %@ desde la tienda de apps de Nextcloud, o que la active."
           }
         }
       }
@@ -3426,6 +3446,16 @@
         }
       }
     },
+    "See %@ in the app store" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver %@ en la tienda de apps"
+          }
+        }
+      }
+    },
     "See all (%lld)" : {
       "localizations" : {
         "es" : {
@@ -3452,16 +3482,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver el día en Calendario"
-          }
-        }
-      }
-    },
-    "See Tripbook in the app store" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver Tripbook en la tienda de apps"
           }
         }
       }

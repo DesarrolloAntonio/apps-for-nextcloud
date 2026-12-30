@@ -117,7 +117,7 @@ struct TripbookSidebar: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if let onDismiss {
-            ToolbarItem(placement: .topBarLeading) { TripbookBackButton(action: onDismiss) }
+            ToolbarItem(placement: .topBarLeading) { BackToHomeButton(action: onDismiss) }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             PendingSyncButton(model: model)
