@@ -111,15 +111,20 @@ class SharedFolderPermissionsE2ETest : BaseE2ETest() {
      */
     private fun openFolderMenu(waitingFor: String? = null): List<String> {
         val menu = "bm_folder_menu_${folderId}"
-        var found = device.wait(Until.findObject(By.res(menu)), TIMEOUT)
+        // What ends up at the bottom is under the "+" button, which takes the tap.
+        fun withinReach() = device.findObject(By.res(menu))
+            ?.takeIf { it.visibleCenter.y < device.displayHeight * 0.85 }
+        device.wait(Until.hasObject(By.res(menu)), TIMEOUT)
+        var found = withinReach()
         var scrolls = 0
         while (found == null && scrolls < 10) {
+            // Slowly: thrown, the list goes past the folders and stops at its end.
             device.swipe(
                 device.displayWidth / 2, (device.displayHeight * 0.75).toInt(),
-                device.displayWidth / 2, (device.displayHeight * 0.35).toInt(), 8
+                device.displayWidth / 2, (device.displayHeight * 0.45).toInt(), 60
             )
             device.waitForIdle(1_000)
-            found = device.findObject(By.res(menu))
+            found = withinReach()
             scrolls++
         }
         assertNotNull("The shared folder '$folderTitle' is not in the sidebar", found)

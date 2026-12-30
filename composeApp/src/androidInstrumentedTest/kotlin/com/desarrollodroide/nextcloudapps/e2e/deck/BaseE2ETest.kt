@@ -526,7 +526,7 @@ abstract class BaseE2ETest {
         // again since it was found: measuring it throws.
         device.findObjects(By.textContains(boardName)).firstOrNull {
             runCatching { it.visibleBounds.centerY() }.getOrDefault(0) > device.displayHeight * 0.14
-        }?.let { return it }
+        }?.let { return clearOfTheBottom(it, By.textContains(boardName)) }
         // An earlier search may have left the list at the end.
         repeat(maxScrolls) {
             if (device.hasObject(By.textContains("Search boards"))) return@repeat
@@ -545,7 +545,7 @@ abstract class BaseE2ETest {
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 12
     ): UiObject2? {
-        findOnScreen(selector, 3_000)?.let { return clearOfGestureBar(it, selector) }
+        findOnScreen(selector, 3_000)?.let { return clearOfTheBottom(it, selector) }
         val scrollable = listOnScreen()
         repeat(maxScrolls) {
             if (scrollable == null) {
@@ -557,7 +557,7 @@ abstract class BaseE2ETest {
                 scrollable.scroll(Direction.DOWN, 0.8f)
             }
             // It waits a little: right after a scroll the accessibility tree is still the previous one.
-            findOnScreen(selector, 700)?.let { return clearOfGestureBar(it, selector) }
+            findOnScreen(selector, 700)?.let { return clearOfTheBottom(it, selector) }
         }
         return null
     }
@@ -586,9 +586,12 @@ abstract class BaseE2ETest {
     protected fun listOnScreen(): UiObject2? =
         device.findObject(By.scrollable(true))?.apply { setGestureMarginPercentage(0.15f) }
 
-    /** What ends up at the very bottom is under the system's gesture bar, which takes the tap: the list goes up a bit. */
-    private fun clearOfGestureBar(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
-        if (found.visibleCenter.y < device.displayHeight * 0.95) return found
+    /**
+     * What ends up at the bottom is under the "+" button or the system's gesture bar, which take the tap: the list goes
+     * up a bit.
+     */
+    private fun clearOfTheBottom(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
+        if (found.visibleCenter.y < device.displayHeight * 0.85) return found
         listOnScreen()?.scroll(Direction.DOWN, 0.2f)
         waitFor(500)
         return findOnScreen(selector, 2_000) ?: found
